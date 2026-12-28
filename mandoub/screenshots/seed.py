@@ -108,7 +108,7 @@ SEED = """(function(){
     // tap the start screen instead of hiding it by hand: if its handler is
     // missing the shot shows the splash and the breakage is visible
     var sp = document.getElementById('splash');
-    if (sp) sp.click();
+    if (sp && shot !== 'splash') sp.click();
     if (shot === 'ocr') {
       document.getElementById('tab-add').click();
       setTimeout(function(){
@@ -121,7 +121,11 @@ SEED = """(function(){
       document.querySelector('[data-go="settings"]').click();
       setTimeout(function(){ document.getElementById('privacy-open').click(); }, 120);
     } else if (shot === 'splash') {
-      sp.style.display = '';
+      if (sp) {
+        sp.classList.remove('hide');
+        sp.style.display = ''; sp.style.opacity = '1'; sp.style.visibility = 'visible';
+        sp.style.animation = 'none';
+      }
     } else if (shot === 'add') {
       document.getElementById('tab-add').click();
       setTimeout(function(){
