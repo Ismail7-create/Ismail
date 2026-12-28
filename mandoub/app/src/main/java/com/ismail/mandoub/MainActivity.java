@@ -352,6 +352,34 @@ public class MainActivity extends Activity {
             });
         }
 
+        /**
+         * Opens one of the app's own outside links (WhatsApp). The page itself
+         * never navigates: only these addresses are allowed through.
+         */
+        @JavascriptInterface
+        public void openLink(final String url) {
+            if (url == null) return;
+            String u = url.trim();
+            if (!(u.startsWith("https://wa.me/") || u.startsWith("https://api.whatsapp.com/")
+                    || u.startsWith("https://ismail7-create.github.io/")
+                    || u.startsWith("https://github.com/Ismail7-create/"))) {
+                return;
+            }
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(u.trim()));
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "مفيش تطبيق يفتح اللينك ده",
+                                Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+        }
+
         /** Is there a newer build? Answers in window.MandoubUpdate.onCheck(json). */
         @JavascriptInterface
         public void checkUpdate() {

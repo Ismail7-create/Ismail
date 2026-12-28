@@ -5,10 +5,16 @@
   'use strict';
 
   var STORE = 'mandoub.v1';
-  var VERSION = '1.2.1';
-  var BUILD = 4;
+  var VERSION = '1.2.2';
+  var BUILD = 5;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.2.2', d: '28 ديسمبر 2026', items: [
+      'شاشة الإعدادات بقت بنفس ترتيب وتنسيق التطبيق التاني: أقسام واضحة، وكارت «حول» فيه الاسم ووصف التطبيق وزر واتساب وسياسة الخصوصية',
+      'صفحة جديدة «مصادر البيانات والترخيص»: محرك Tesseract وموديلات اللغة والمكتبات وتراخيصها',
+      'زر «اقترح فكرة أو ميزة» بيفتح واتساب برسالة جاهزة',
+      'سطر الحقوق والإصدار تحت كارت «حول»'
+    ]},
     { v: '1.2.1', d: '28 ديسمبر 2026', items: [
       'إصلاح: التطبيق كان ممكن يقف على شاشة البداية ومش يفتح — دلوقتي الشاشة بتفتح دايمًا، وأي غلط في الواجهة بيتلقط بدل ما يعلّق التطبيق',
       'التحقق من التحديثات بقى في الخلفية بعد ما الواجهة تظهر، ولو مفيش نت بيسكت',
@@ -374,7 +380,7 @@
   function closeSheet(id) { $(id).hidden = true; document.body.style.overflow = ''; }
   function anySheetOpen() {
     return ['order-sheet', 'expense-sheet', 'restore-sheet', 'confirm-sheet', 'photo-sheet',
-      'ocr-sheet', 'wn-sheet', 'privacy-sheet'].some(function (id) { return !$(id).hidden; });
+      'ocr-sheet', 'wn-sheet', 'privacy-sheet', 'license-sheet'].some(function (id) { return !$(id).hidden; });
   }
 
   /* ---------------- order sheet ---------------- */
@@ -857,6 +863,21 @@
     }
   };
 
+  /* ---------------- links ----------------
+     The page never navigates: the only outside place it opens is WhatsApp,
+     through the app's own bridge.
+  */
+  function openOutside(url) {
+    if (NATIVE && typeof NATIVE.openLink === 'function') {
+      try { NATIVE.openLink(url); return; } catch (e) {}
+    }
+    try { window.open(url, '_blank'); } catch (e) {}
+  }
+  function suggestIdea() {
+    var msg = 'فكرة أو ميزة في تطبيق المندوب: ';
+    openOutside('https://wa.me/201026458542?text=' + encodeURIComponent(msg));
+  }
+
   /* ---------------- splash ---------------- */
   function hideSplash() {
     var sp = $('splash');
@@ -983,6 +1004,11 @@
     on('wn-close', 'click', function () { closeSheet('wn-sheet'); });
     on('wn-ok', 'click', function () { closeSheet('wn-sheet'); });
     on('privacy-open', 'click', function () { openSheet('privacy-sheet'); });
+    on('license-open', 'click', function () { openSheet('license-sheet'); });
+    on('license-close', 'click', function () { closeSheet('license-sheet'); });
+    on('license-ok', 'click', function () { closeSheet('license-sheet'); });
+    on('wa-contact', 'click', function () { openOutside('https://wa.me/201026458542'); });
+    on('suggest-idea', 'click', suggestIdea);
     on('privacy-close', 'click', function () { closeSheet('privacy-sheet'); });
     on('privacy-ok', 'click', function () { closeSheet('privacy-sheet'); });
     on('check-update', 'click', function () { checkUpdate(true); });
@@ -1026,7 +1052,7 @@
 
     // backdrop taps
     ['order-sheet', 'expense-sheet', 'restore-sheet', 'confirm-sheet', 'photo-sheet',
-      'ocr-sheet', 'wn-sheet', 'privacy-sheet'].forEach(function (id) {
+      'ocr-sheet', 'wn-sheet', 'privacy-sheet', 'license-sheet'].forEach(function (id) {
       var bd = $(id);
       if (!bd) return;
       bd.addEventListener('click', function (e) {
@@ -1043,6 +1069,7 @@
     if (!$('ocr-sheet').hidden) { closeSheet('ocr-sheet'); return true; }
     if (!$('wn-sheet').hidden) { closeSheet('wn-sheet'); return true; }
     if (!$('privacy-sheet').hidden) { closeSheet('privacy-sheet'); return true; }
+    if (!$('license-sheet').hidden) { closeSheet('license-sheet'); return true; }
     if (!$('confirm-sheet').hidden) { closeSheet('confirm-sheet'); return true; }
     if (!$('order-sheet').hidden) { closeOrderSheet(); return true; }
     if (!$('expense-sheet').hidden) { closeSheet('expense-sheet'); return true; }

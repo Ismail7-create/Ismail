@@ -132,7 +132,7 @@
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.8v2.4M12 18.8v2.4M4.5 12H2.1M21.9 12h-2.4M6.4 6.4 4.7 4.7M19.3 19.3l-1.7-1.7M17.6 6.4l1.7-1.7M4.7 19.3l1.7-1.7" stroke="currentColor" stroke-width="1.7" fill="none"/></svg>
       </span>
-      <div class="brand-text"><b>الإعدادات</b><small>العمولة والتحديثات والبيانات</small></div>
+      <div class="brand-text"><b>الإعدادات</b><small>العمولة والبيانات والتحديثات</small></div>
     </div>
   </header>
 
@@ -150,21 +150,6 @@
   </div>
 
   <div class="card">
-    <div class="card-title">التحديثات</div>
-    <p class="card-sub">بيتأكد من آخر نسخة، ولو فيه جديد بينزّلها ويتثبتها من جوه التطبيق.</p>
-    <button class="primary-btn" id="check-update">تحقق من التحديثات</button>
-    <div class="update-bar" id="update-bar" hidden><i id="update-bar-fill"></i></div>
-    <div class="hint" id="update-hint"></div>
-    <button class="outline-btn" id="update-install" hidden>ثبّت النسخة الجديدة</button>
-  </div>
-
-  <div class="card">
-    <div class="card-title">الجديد في النسخة</div>
-    <p class="card-sub">كل اللي اتضاف في آخر تحديث.</p>
-    <button class="outline-btn" id="whatsnew-open">اعرض الجديد</button>
-  </div>
-
-  <div class="card">
     <div class="card-title">نسخة احتياطية</div>
     <p class="card-sub">كود بيحمل كل الأوردرات والمصاريف. احفظه في مكان آمن، وبيه ترجّع بياناتك على أي فون.</p>
     <div class="btn-row">
@@ -177,24 +162,37 @@
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-title">حول</div>
-    <div class="about-card">
-      <div class="about-logo">المندوب</div>
-      <div class="about-line">الإصدار <b id="about-version">1.2.1</b></div>
-      <div class="about-line">شغّال أوفلاين — كل حاجة على فونك، ومفيش حساب ولا إعلانات.</div>
+  <div class="sect">التحديثات</div>
+  <div class="card rows">
+    <div class="srow">
+      <span>التحقق من التحديثات</span>
+      <button class="ghost-btn small" id="check-update">تحقق</button>
+    </div>
+    <div class="update-bar" id="update-bar" hidden><i id="update-bar-fill"></i></div>
+    <div class="hint" id="update-hint"></div>
+    <button class="outline-btn small" id="update-install" hidden>ثبّت النسخة الجديدة</button>
+    <div class="srow">
+      <span>الجديد في النسخة</span>
+      <button class="ghost-btn small" id="whatsnew-open">اعرض</button>
+    </div>
+    <div class="srow">
+      <button class="ghost-btn small wide" id="suggest-idea">اقترح فكرة أو ميزة</button>
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-title">سياسة الخصوصية</div>
-    <p class="card-sub">بياناتك على فونك بس، ومفيش حاجة بتتبعت لحد.</p>
-    <button class="outline-btn" id="privacy-open">اقرأ السياسة</button>
+  <div class="sect">حول</div>
+  <div class="about">
+    <div class="about-name">م/ إسماعيل أحمد</div>
+    <div class="about-role">المندوب</div>
+    <div class="about-text">تطبيق مندوب التوصيل: بيسجّل الأوردرات ويحسب اليومية والعمولة والمصاريف، ويقرا سطر البوليصة من صورة. شغّال أوفلاين بالكامل.</div>
+    <button type="button" class="wabtn" id="wa-contact">تواصل معايا على واتساب</button>
+    <button type="button" class="wabtn" id="privacy-open">سياسة الخصوصية</button>
+    <button type="button" class="aboutlink" id="license-open">مصادر البيانات والترخيص</button>
+    <div class="cright">© ٢٠٢٦ إسماعيل أحمد — كل الحقوق محفوظة</div>
   </div>
+  <div class="verline">الإصدار <b id="about-version">1.2.2</b></div>
 
-  <div class="card danger-card">
-    <div class="card-title">تصفير البيانات</div>
-    <p class="card-sub">بيمسح كل الأوردرات والمصاريف من الفون. اعمل نسخة احتياطية الأول.</p>
+  <div class="endrow">
     <button class="danger-btn" id="wipe-open">مسح كل البيانات</button>
   </div>
 </section>
@@ -212,16 +210,42 @@
         <p><b>كل بياناتك على فونك.</b> الأوردرات والمصاريف وصور الأسطر بتتخزن جوه مساحة التطبيق على الفون، ومفيش نسخة منها على أي سيرفر.</p>
         <p><b>مفيش حساب ولا تسجيل.</b> التطبيق مش بيسأل عن اسمك ولا إيميلك ولا رقمك عشان يشتغل.</p>
         <p><b>مفيش إعلانات ولا تتبع.</b> مفيش أي حاجة بتتبعت لأي شركة، ومفيش أدوات تحليل.</p>
-        <p><b>الإنترنت.</b> التطبيق شغّال من غيره خالص. الإنترنت بيتستخدم في حاجة واحدة بس: لما تضغط «تحقق من التحديثات» بيقرا ملف صغير فيه رقم آخر نسخة، ولو فيه نسخة أحدث بينزّل التطبيق نفسه. مفيش أي بيانات عن أوردراتك أو صورك بتتبعت.</p>
+        <p><b>الإنترنت.</b> التطبيق شغّال من غيره خالص. الإنترنت بيتستخدم في حاجة واحدة بس: التحقق من التحديثات — بيقرا ملف صغير فيه رقم آخر نسخة، ولو فيه نسخة أحدث بينزّل التطبيق نفسه. مفيش أي بيانات عن أوردراتك أو صورك بتتبعت.</p>
         <p><b>الكاميرا والصور.</b> التصوير بيحصل بتطبيق الكاميرا اللي على فونك، والتطبيق بيستلم الصورة اللي انت وافقت عليها بس، ومش بيقرا باقي صور الفون.</p>
-        <p><b>القراءة من الصورة.</b> قراءة رقم البوليصة والاسم والفون والمبلغ بتحصل جوه الفون نفسه، من غير إنترنت.</p>
+        <p><b>القراءة من الصورة.</b> قراءة رقم البوليصة والاسم والفون والمبلغ بتحصل جوه الفون نفسه بمحرك Tesseract، من غير إنترنت.</p>
         <p><b>صلاحية تثبيت التطبيقات.</b> بتتطلب بس عشان التطبيق يثبت التحديث اللي نزّله، ومش بتستخدم في حاجة تانية.</p>
+        <p><b>واتساب.</b> زرار «تواصل معايا على واتساب» بيفتح واتساب على فونك، وانت اللي بتكتب الرسالة وتبعتلها.</p>
         <p><b>النسخة الاحتياطية.</b> الكود اللي بتعمله بيتنسخ بإيدك، وانت اللي بتقرر تحفظه فين.</p>
         <p><b>مسح البيانات.</b> لو مسحت التطبيق أو ضغطت «مسح كل البيانات»، البيانات بتتمسح من الفون ومش ممكن ترجع تاني.</p>
       </div>
     </div>
     <div class="sheet-foot">
       <button class="primary-btn big" id="privacy-ok">تمام</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ مصادر البيانات والترخيص ============ -->
+<div class="sheet-backdrop" id="license-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="license-title">
+    <div class="sheet-head">
+      <button class="close-btn" id="license-close" aria-label="إغلاق">✕</button>
+      <h3 id="license-title">مصادر البيانات والترخيص</h3>
+      <span></span>
+    </div>
+    <div class="sheet-body">
+      <div class="policy">
+        <p><b>قراءة الصور — Tesseract OCR.</b> محرك القراءة المستخدم جوه التطبيق هو Tesseract (إصدار 5)، ملك مشروع Tesseract OCR، مرخّص تحت <b>Apache License 2.0</b>. شغّال على الفون نفسه، ومفيش أي صورة أو نص بيتبعت لأي خدمة خارجية.</p>
+        <p><b>موديلات اللغة — tessdata.</b> موديلين للعربي والإنجليزي (<code>ara.traineddata</code> و<code>eng.traineddata</code>) من مشروع tessdata_fast التابع لمشروع Tesseract، ومرخّصين تحت <b>Apache License 2.0</b>. الموديلين جوه الـAPK ومش بيتنزّلوا وقت التشغيل.</p>
+        <p><b>Tesseract4Android.</b> الغلاف اللي بيوصّل Tesseract بأندرويد (adaptech-cz/Tesseract4Android)، مرخّص تحت <b>Apache License 2.0</b>، ومعاه مكتبات Leptonica (ترخيص BSD 2-Clause) وlibjpeg وlibpng (تراخيص مفتوحة).</p>
+        <p><b>مكتبات أندرويد.</b> AndroidX WebKit وCore وExifInterface من Google، مرخّصين تحت <b>Apache License 2.0</b>.</p>
+        <p><b>الخطوط.</b> التطبيق مش بيحمل أي خط جوه نفسه؛ بيستخدم خطوط النظام اللي على الفون.</p>
+        <p><b>بياناتك.</b> مفيش أي مصدر بيانات خارجي: الأوردرات والمصاريف والصور كلها من إدخالك انت، وبتتخزن على الفون بس.</p>
+        <p>نص Apache License 2.0 كامل: <span class="lic-url">apache.org/licenses/LICENSE-2.0</span></p>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="primary-btn big" id="license-ok">تمام</button>
     </div>
   </div>
 </div>

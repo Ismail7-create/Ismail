@@ -1,6 +1,6 @@
 {
-  "version": "1.2.1",
-  "build": 4,
-  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.2.1/Mandoub-1.2.1.apk",
+  "version": "1.2.2",
+  "build": 5,
+  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.2.2/Mandoub-1.2.2.apk",
   "notes": "قراءة رقم البوليصة والاسم والفون والمبلغ من صورة السطر، خانة رقم الفون، أكتر من نوع على المصروف، وشاشة بداية جديدة."
 }
