@@ -159,6 +159,7 @@ button:active{transform:scale(.97)}
 .trrow b{font-size:15px;color:#fff;font-weight:600}
 .trar{font-size:12.5px;color:#9aa0bd;margin-top:3px}
 .trspk{flex:0 0 auto;background:#14141f;border:1px solid #2a2a3d;color:#c9cde0;border-radius:10px;padding:8px 11px;font-size:12.5px}
+.bcode{width:100%;height:96px;background:#0d0d15;border:1px solid #2a2a3d;border-radius:12px;color:#9aa0bd;font-size:10.5px;padding:10px;direction:ltr;text-align:left;font-family:monospace;margin-top:10px}
 </style>
 </head>
 <body>
@@ -746,17 +747,19 @@ function saveAdd(){
 
 /* ---------- updates ---------- */
 const VERSION = "1.0.0";
-const BUILD = 9;
+const BUILD = 11;
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
-  {v:"1.0.0", b:9, d:"28 ديسمبر 2026", items:[
+  {v:"1.0.0", b:11, d:"28 ديسمبر 2026", items:[
     "القاموس الكامل بينزّل لوحده أول مرة تفتح «ترجمة»، وبعدها أوفلاين للأبد",
     "شاشة التحديث بقت بشاشة كاملة، وفي آخرها «تحديث» و«إلغاء»",
     "إشعارات: تذكير بالتعلم، وخبر لما ينزل تحديث",
     "أول ما تفتح التطبيق بيسألك على إذن الإشعارات والمايك مرة واحدة",
-    "تاب «اختبار» وتاب «ترجمة» بالقواميس الكامل"
+    "تاب «اختبار» وتاب «ترجمة» بالقواميس الكامل",
+    "نسخة احتياطية: تحفظ تقدمك في كود، وترجّعه على أي فون",
+    "صفحة سياسة خصوصية واضحة"
   ]}
 ];
 function esc2(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -844,6 +847,7 @@ function openSettings(){
 
     '<div class="sect">التطبيق</div>' +
     '<div class="srow"><span>مميزات التطبيق</span><button class="ghost" onclick="showIntro(true)">اعرض</button></div>' +
+    '<div class="srow"><span>نسخة احتياطية</span><button class="ghost" onclick="openBackup()">اعمل</button></div>' +
     (isStandalone()
       ? '<div class="srow"><span>التطبيق متثبت على الشاشة ✓</span></div>'
       : '<div class="srow"><span>ثبّت التطبيق على الشاشة</span><button class="ghost" onclick="installApp()">ثبّت</button></div>') +
@@ -857,6 +861,7 @@ function openSettings(){
       '<div class="abouttxt">تطبيق تعلّم إنجليزي عربي الأول، مبني حوالين كلام الشغل والحياة اليومية. بيعمل أوفلاين بالكامل.</div>' +
       '<div class="abouttxt" style="font-size:10.5px;opacity:.7;margin-top:8px">بيانات القاموس من Wiktionary (CC BY-SA 4.0) عن طريق kaikki.org، ومن FreeDict (GPL) عن طريق freedict.org.</div>' +
       '<a class="wabtn" href="https://wa.me/201026458542" target="_blank" rel="noopener">تواصل معايا على واتساب</a>' +
+      '<a class="wabtn" style="margin-top:8px" href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>' +
       '<div class="endline">تجربة سعيدة</div>' +
       '<div class="endname">م/ إسماعيل أحمد</div></div>' +
 
@@ -1130,6 +1135,68 @@ function testNotif(){
     }
     registerPeriodic();
   });
+}
+
+/* ---------- backup & restore ---------- */
+function backupCode(){
+  var data = {
+    v: 1,
+    known: Array.from(known),
+    sent: sentDone,
+    rev: revMap,
+    custom: custom,
+    set: S,
+    days: localStorage.getItem(DKEY) || ""
+  };
+  return "ENG1:" + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+}
+function openBackup(){
+  var el = document.getElementById("bk");
+  if(!el){ el = document.createElement("div"); el.id = "bk"; el.className = "sheet"; document.body.appendChild(el); }
+  el.innerHTML = '<div class="sheetbox">' +
+    '<div class="sheettop"><b>نسخة احتياطية</b><button class="xbtn" onclick="closeBackup()">✕</button></div>' +
+    '<div class="shint">دي نسخة من تقدمك وكلماتك وإعداداتك. احفظ الكود في مكان آمن — رسالة لنفسك أو ملاحظة.</div>' +
+    '<textarea id="bcode" class="bcode" readonly onclick="this.select()">' + esc(backupCode()) + '</textarea>' +
+    '<div class="row"><button onclick="copyBcode()">انسخ الكود</button></div>' +
+    '<div class="sect">استرجاع</div>' +
+    '<div class="shint">لو غيّرت فون أو مسحت بيانات التطبيق، الصق الكود هنا وهيرجع كل حاجة.</div>' +
+    '<textarea id="bpaste" class="bcode" placeholder="الصق الكود هنا..."></textarea>' +
+    '<div class="row"><button onclick="restoreBackup()">رجّع تقدمي</button></div>' +
+    '</div>';
+  el.style.display = "flex";
+  requestAnimationFrame(function(){ el.classList.add("show"); });
+}
+function closeBackup(){
+  var el = document.getElementById("bk"); if(!el) return;
+  el.classList.remove("show");
+  setTimeout(function(){ el.style.display = "none"; }, 220);
+}
+function copyBcode(){
+  var t = document.getElementById("bcode"); if(!t) return;
+  t.select();
+  var ok = false;
+  try{ ok = document.execCommand("copy"); }catch(e){}
+  if(navigator.clipboard){ navigator.clipboard.writeText(t.value).then(function(){ toast("اتنسخ ✓"); }, function(){ if(!ok) toast("حدد الكود وانسخه بنفسك"); }); }
+  else toast(ok ? "اتنسخ ✓" : "حدد الكود وانسخه بنفسك");
+}
+function restoreBackup(){
+  var t = document.getElementById("bpaste"); if(!t) return;
+  var code = (t.value || "").trim();
+  if(code.indexOf("ENG1:") !== 0){ toast("الكود مش صح"); return; }
+  var data = null;
+  try{ data = JSON.parse(decodeURIComponent(escape(atob(code.slice(5))))); }catch(e){ toast("الكود مش صح"); return; }
+  if(!data || !data.known){ toast("الكود مش صح"); return; }
+  if(!confirm("هيتم استبدال تقدمك الحالي بالنسخة دي. نكمل؟")) return;
+  try{
+    localStorage.setItem(KEY, JSON.stringify(data.known || []));
+    localStorage.setItem(SKEY, String(data.sent || 0));
+    localStorage.setItem(RKEY, JSON.stringify(data.rev || {}));
+    localStorage.setItem(CKEY, JSON.stringify(data.custom || []));
+    localStorage.setItem(SETKEY, JSON.stringify(data.set || {}));
+    if(data.days) localStorage.setItem(DKEY, data.days);
+    toast("رجعت ✓");
+    setTimeout(function(){ location.reload(); }, 700);
+  }catch(e){ toast("مش قادر أرجّع"); }
 }
 
 setTimeout(maybeAskPerms, 5200);
