@@ -130,6 +130,8 @@ button:active{transform:scale(.97)}
 .ift span{display:block;font-size:12px;color:#8b90a8;line-height:1.8;margin-top:2px}
 .introver{margin-top:16px;font-size:11px;color:#4d5271}
 .introbtn{width:100%;margin-top:16px;padding:15px;font-size:15px}
+.introend{margin-top:16px;font-size:12px;color:#6b7190;line-height:1.9}
+.introend b{display:block;font-size:14px;color:#fff;margin-top:3px}
 .endline{font-size:12px;color:#6b7190;margin-top:16px}
 .endname{font-size:15px;font-weight:800;color:#fff;margin-top:4px}
 .upbar{position:fixed;left:12px;right:12px;top:10px;z-index:105;display:none;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#7c6bff,#5b46ff);color:#fff;font-size:13px;box-shadow:0 12px 30px rgba(109,92,255,.45)}
@@ -175,7 +177,7 @@ const REV_PER = 10;
 const DEF = { vol: 1, gender: "f", perDay: 10, size: 32, bright: 1 };
 let S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(SETKEY) || "{}"));
 function saveS(){ localStorage.setItem(SETKEY, JSON.stringify(S)); }
-function perDay(){ var n = S.perDay || 10; return (n === 10 || n === 20 || n === 30) ? n : 10; }
+function perDay(){ var n = S.perDay || 10; return (n === 10 || n === 20 || n === 30 || n === 50) ? n : 10; }
 
 let mode = "w";
 let revMode = "w";
@@ -443,6 +445,7 @@ function showIntro(fromSettings){
   html += '</div>' +
     '<div class="introver">الإصدار ' + VERSION + '</div>' +
     '<button class="pri introbtn" onclick="closeIntro()">' + (fromSettings ? "تمام" : "يلا نبدأ") + '</button>' +
+    '<div class="introend">تجربة سعيدة<b>م/ إسماعيل أحمد</b></div>' +
     '</div>';
   el.innerHTML = html;
   el.classList.add("show");
@@ -529,15 +532,14 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.6.0";
+const VERSION = "1.6.1";
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
-  {v:"1.6.0", d:"28 ديسمبر 2026", items:[
-    "أول مرة تفتح التطبيق، بتظهرلك شاشة ترحيب بتعرّفك بكل المميزات والإصدار",
-    "تقدر تشوفها في أي وقت من الإعدادات: «مميزات التطبيق»",
-    "آخر صفحة «حول» بقى فيها تحية وتوقيع"
+  {v:"1.6.1", d:"28 ديسمبر 2026", items:[
+    "زوّدت 50 كلمة في اليوم لمن عايز حِمل أكبر",
+    "شاشة الترحيب بقت تنتهي بتحية وتوقيع في آخرها"
   ]}
 ];
 function esc2(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -622,7 +624,7 @@ function openSettings(){
     '<div class="srow"><button class="ghost" onclick="testVoice()">جرّب الصوت</button></div>' +
 
     '<div class="sect">التعلم</div>' +
-    '<div class="srow"><span>كلمات في اليوم</span><div class="seg"><button class="' + (perDay() === 10 ? "on" : "") + '" onclick="setPerDay(10)">10</button><button class="' + (perDay() === 20 ? "on" : "") + '" onclick="setPerDay(20)">20</button><button class="' + (perDay() === 30 ? "on" : "") + '" onclick="setPerDay(30)">30</button></div></div>' +
+    '<div class="srow"><span>كلمات في اليوم</span><div class="seg"><button class="' + (perDay() === 10 ? "on" : "") + '" onclick="setPerDay(10)">10</button><button class="' + (perDay() === 20 ? "on" : "") + '" onclick="setPerDay(20)">20</button><button class="' + (perDay() === 30 ? "on" : "") + '" onclick="setPerDay(30)">30</button><button class="' + (perDay() === 50 ? "on" : "") + '" onclick="setPerDay(50)">50</button></div></div>' +
     '<div class="srow"><span>حجم الكلمة</span><input id="sz" class="rng" type="range" min="22" max="48" value="' + (S.size || 32) + '" oninput="setSizeLive(this.value)"></div>' +
     '<div class="srow"><button class="ghost" onclick="shareApp()">شارك التطبيق</button></div>' +
 
@@ -798,6 +800,6 @@ setTimeout(checkWhatsNew, 3000);
 </script>
 <div class="foot"><span>م/ إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
 <div id="sheet" class="sheet"></div>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=16",{updateViaCache:"none"});});}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=17",{updateViaCache:"none"});});}</script>
 </body>
 </html>
