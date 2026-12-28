@@ -1,9 +1,12 @@
 {
-  "version": "1.2.11",
-  "build": 14,
-  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.2.11/Mandoub-1.2.11.apk",
-  "notes": "شاشة البداية: «Made by Ismail Ahmed» بالإنجليزي بالكامل.",
+  "version": "1.2.12",
+  "build": 15,
+  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.2.12/Mandoub-1.2.12.apk",
+  "notes": "لوجو جديد: الصندوق الأيزومترك في الأيقونة والشاشة الرئيسية وشاشة البداية والهيدر.",
   "items": [
-    "شاشة البداية: السطر الأخير بقى «Made by Ismail Ahmed» إنجليزي بالكامل، من غير «م/» ومن غير عربي"
+    "اللوجو الجديد: الصندوق الأيزومترك بدل حرف M — أيقونة التطبيق بكل مقاساتها والأيقونة التكيفية",
+    "شاشة البداية: الصندوق الأيزومترك على الخلفية الخضرا",
+    "علامة التطبيق في هيدر الرئيسية بقت الصندوق",
+    "شاشة البداية: «Made by Ismail Ahmed» إنجليزي بالكامل"
   ]
 }

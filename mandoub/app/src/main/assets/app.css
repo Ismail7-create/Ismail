@@ -111,7 +111,7 @@
   background:radial-gradient(900px 500px at 50% 30%,#1b1436 0%,#08080f 60%);
 }
 [data-theme="dark"] .splash-logo{
-  background:linear-gradient(135deg,#12A45E 0%,#0B7A45 52%,#052B1B 100%);
+  background:radial-gradient(circle at 78% 16%,rgba(203,242,127,.55) 0%,rgba(203,242,127,0) 52%),linear-gradient(145deg,#062B3A 0%,#0B6B47 55%,#0FA86B 100%);
   box-shadow:0 18px 50px rgba(9,120,70,.45),inset 0 1px 0 rgba(255,255,255,.2);
 }
 [data-theme="dark"] .splash-welcome{
@@ -619,7 +619,7 @@ b{font-weight:700}
 @keyframes fadein{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 .splash-logo{
   width:132px;height:132px;border-radius:34px;color:#fff;
-  background:linear-gradient(135deg,#12A45E 0%,#0B7A45 52%,#052B1B 100%);
+  background:radial-gradient(circle at 78% 16%,rgba(203,242,127,.55) 0%,rgba(203,242,127,0) 52%),linear-gradient(145deg,#062B3A 0%,#0B6B47 55%,#0FA86B 100%);
   display:flex;align-items:center;justify-content:center;
   box-shadow:0 18px 46px rgba(9,90,58,.38),inset 0 1px 0 rgba(255,255,255,.22);
   animation:pop .7s cubic-bezier(.2,.9,.3,1.4) both;
