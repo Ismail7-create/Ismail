@@ -181,7 +181,7 @@
     <div class="card-title">حول</div>
     <div class="about-card">
       <div class="about-logo">المندوب</div>
-      <div class="about-line">الإصدار <b id="about-version">1.2.0</b></div>
+      <div class="about-line">الإصدار <b id="about-version">1.2.1</b></div>
       <div class="about-line">شغّال أوفلاين — كل حاجة على فونك، ومفيش حساب ولا إعلانات.</div>
     </div>
   </div>
@@ -264,6 +264,8 @@
             <button class="outline-btn small" id="photo-replace" type="button">استبدال</button>
             <button class="danger-btn small" id="photo-remove" type="button">مسح</button>
           </div>
+          <button class="outline-btn small photo-read-btn" id="photo-read" type="button">اقرأ الأرقام من الصورة</button>
+          <div class="photo-reading" id="photo-reading" hidden></div>
         </div>
         <div class="photo-missing" id="photo-missing" hidden>الصورة مش موجودة على الفون ده</div>
       </div>
@@ -328,6 +330,7 @@
         <button data-k="clear" class="k-wide k-clear">مسح</button>
       </div>
       <div class="seg-label">النوع</div>
+      <div class="chips-hint">تقدر تعلّم أكتر من نوع على نفس المصروف.</div>
       <div class="chips" id="x-cats">
         <button class="chip on" data-cat="بنزين">بنزين</button>
         <button class="chip" data-cat="أكل">أكل</button>

@@ -5,10 +5,15 @@
   'use strict';
 
   var STORE = 'mandoub.v1';
-  var VERSION = '1.2.0';
-  var BUILD = 3;
+  var VERSION = '1.2.1';
+  var BUILD = 4;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.2.1', d: '28 ديسمبر 2026', items: [
+      'إصلاح: التطبيق كان ممكن يقف على شاشة البداية ومش يفتح — دلوقتي الشاشة بتفتح دايمًا، وأي غلط في الواجهة بيتلقط بدل ما يعلّق التطبيق',
+      'التحقق من التحديثات بقى في الخلفية بعد ما الواجهة تظهر، ولو مفيش نت بيسكت',
+      'محرك القراءة بيتحمّل أول مرة تضغط «اقرأ الأرقام من الصورة» بس'
+    ]},
     { v: '1.2.0', d: '28 ديسمبر 2026', items: [
       '«اقرأ الأرقام من الصورة»: بعد ما تقصّ سطر العميل، التطبيق يقرا رقم البوليصة واسم العميل ورقم الفون والمبلغ ويعرضهم في شاشة مراجعة قبل الحفظ — كله على الفون ومن غير إنترنت',
       'خانة جديدة لرقم الفون في الأوردر',
@@ -32,6 +37,12 @@
 
   /* ---------------- helpers ---------------- */
   function $(id) { return document.getElementById(id); }
+  /* Attach a listener only if the element is on the page: one missing id must
+     never be able to stop the app from opening. */
+  function on(id, ev, fn) {
+    var el = $(id);
+    if (el) el.addEventListener(ev, fn);
+  }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function todayKey() { var d = new Date(); return keyOf(d); }
   function keyOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -875,92 +886,92 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function (b) {
       b.addEventListener('click', function () { go(b.getAttribute('data-go')); });
     });
-    $('tab-add').addEventListener('click', function () { openOrder(null); });
+    on('tab-add', 'click', function () { openOrder(null); });
 
     // day navigation
-    $('prev-day').addEventListener('click', function () { dayKey = addDays(dayKey, -1); renderHome(); });
-    $('next-day').addEventListener('click', function () {
+    on('prev-day', 'click', function () { dayKey = addDays(dayKey, -1); renderHome(); });
+    on('next-day', 'click', function () {
       if (dayKey >= todayKey()) return;
       dayKey = addDays(dayKey, 1); renderHome();
     });
-    $('today-btn').addEventListener('click', function () { dayKey = todayKey(); renderHome(); });
+    on('today-btn', 'click', function () { dayKey = todayKey(); renderHome(); });
 
     // month navigation
-    $('prev-month').addEventListener('click', function () {
+    on('prev-month', 'click', function () {
       monthDate = new Date(monthDate.getFullYear(), monthDate.getMonth() - 1, 1); renderMonth();
     });
-    $('next-month').addEventListener('click', function () {
+    on('next-month', 'click', function () {
       var n = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 1);
       if (n > new Date()) return;
       monthDate = n; renderMonth();
     });
 
     // lists
-    $('order-list').addEventListener('click', function (e) {
+    on('order-list', 'click', function (e) {
       var el = e.target.closest('[data-order]');
       if (el) openOrder(el.getAttribute('data-order'));
     });
-    $('month-list').addEventListener('click', function (e) {
+    on('month-list', 'click', function (e) {
       var el = e.target.closest('[data-day]');
       if (el) { dayKey = el.getAttribute('data-day'); go('home'); }
     });
-    $('expense-list').addEventListener('click', function (e) {
+    on('expense-list', 'click', function (e) {
       var el = e.target.closest('[data-expense]');
       if (el) deleteExpense(el.getAttribute('data-expense'));
     });
 
     // order sheet
-    $('order-close').addEventListener('click', closeOrderSheet);
-    $('order-save').addEventListener('click', saveOrder);
-    $('order-delete').addEventListener('click', deleteOrder);
-    $('keypad').addEventListener('click', function (e) {
+    on('order-close', 'click', closeOrderSheet);
+    on('order-save', 'click', saveOrder);
+    on('order-delete', 'click', deleteOrder);
+    on('keypad', 'click', function (e) {
       var b = e.target.closest('[data-k]'); if (b) keypadPress(b.getAttribute('data-k'));
     });
-    $('pay-seg').addEventListener('click', function (e) {
+    on('pay-seg', 'click', function (e) {
       var b = e.target.closest('[data-pay]'); if (b) setPay(b.getAttribute('data-pay'));
     });
-    $('delivered-switch').addEventListener('click', function () { setDelivered(!draft.delivered); });
+    on('delivered-switch', 'click', function () { setDelivered(!draft.delivered); });
 
     // photo of the order
-    $('photo-add').addEventListener('click', askPhoto);
-    $('photo-replace').addEventListener('click', askPhoto);
-    $('photo-remove').addEventListener('click', clearDraftPhoto);
-    $('photo-camera').addEventListener('click', function () { pickPhoto('camera'); });
-    $('photo-gallery').addEventListener('click', function () { pickPhoto('gallery'); });
-    $('photo-close').addEventListener('click', function () { closeSheet('photo-sheet'); });
-    $('photo-read').addEventListener('click', function () { readPhoto(true); });
-    $('ocr-close').addEventListener('click', function () { closeSheet('ocr-sheet'); });
-    $('ocr-skip').addEventListener('click', function () { closeSheet('ocr-sheet'); });
-    $('ocr-use').addEventListener('click', applyOcr);
-    $('ocr-raw-toggle').addEventListener('click', function () {
+    on('photo-add', 'click', askPhoto);
+    on('photo-replace', 'click', askPhoto);
+    on('photo-remove', 'click', clearDraftPhoto);
+    on('photo-camera', 'click', function () { pickPhoto('camera'); });
+    on('photo-gallery', 'click', function () { pickPhoto('gallery'); });
+    on('photo-close', 'click', function () { closeSheet('photo-sheet'); });
+    on('photo-read', 'click', function () { readPhoto(true); });
+    on('ocr-close', 'click', function () { closeSheet('ocr-sheet'); });
+    on('ocr-skip', 'click', function () { closeSheet('ocr-sheet'); });
+    on('ocr-use', 'click', applyOcr);
+    on('ocr-raw-toggle', 'click', function () {
       var raw = $('ocr-raw');
       raw.hidden = !raw.hidden;
       $('ocr-raw-toggle').textContent = raw.hidden ? 'شوف النص اللي اتقرأ' : 'اقفل النص';
     });
-    $('photo-open').addEventListener('click', function () {
+    on('photo-open', 'click', function () {
       if (draft && draft.photo) openPhotoView(photoUrl(draft.photo));
     });
-    $('photo-view').addEventListener('click', closePhotoView);
-    $('photo-view-close').addEventListener('click', closePhotoView);
-    $('photo-img').addEventListener('error', function () {
+    on('photo-view', 'click', closePhotoView);
+    on('photo-view-close', 'click', closePhotoView);
+    on('photo-img', 'error', function () {
       if (!draft || !draft.photo) return;
       $('photo-open').hidden = true;
       $('photo-missing').hidden = false;
     });
 
     // expense sheet
-    $('add-expense').addEventListener('click', openExpense);
-    $('exp-close').addEventListener('click', function () { closeSheet('expense-sheet'); });
-    $('exp-save').addEventListener('click', saveExpense);
-    $('x-keypad').addEventListener('click', function (e) {
+    on('add-expense', 'click', openExpense);
+    on('exp-close', 'click', function () { closeSheet('expense-sheet'); });
+    on('exp-save', 'click', saveExpense);
+    on('x-keypad', 'click', function (e) {
       var b = e.target.closest('[data-k]'); if (b) xPress(b.getAttribute('data-k'));
     });
-    $('x-cats').addEventListener('click', function (e) {
+    on('x-cats', 'click', function (e) {
       var b = e.target.closest('[data-cat]'); if (b) setCat(b.getAttribute('data-cat'));
     });
 
     // settings
-    $('save-rate').addEventListener('click', function () {
+    on('save-rate', 'click', function () {
       var v = num($('rate-input').value, NaN);
       if (!isFinite(v) || v < 0 || v > 100) { rateHint('اكتب رقم بين 0 و 100', 'bad'); return; }
       S.rate = round2(v); save();
@@ -968,25 +979,25 @@
       setTimeout(rateHint, 1600);
       toast('نسبة العمولة ' + S.rate + ' لكل 1000');
     });
-    $('whatsnew-open').addEventListener('click', showWhatsNew);
-    $('wn-close').addEventListener('click', function () { closeSheet('wn-sheet'); });
-    $('wn-ok').addEventListener('click', function () { closeSheet('wn-sheet'); });
-    $('privacy-open').addEventListener('click', function () { openSheet('privacy-sheet'); });
-    $('privacy-close').addEventListener('click', function () { closeSheet('privacy-sheet'); });
-    $('privacy-ok').addEventListener('click', function () { closeSheet('privacy-sheet'); });
-    $('check-update').addEventListener('click', function () { checkUpdate(true); });
-    $('update-install').addEventListener('click', function () {
+    on('whatsnew-open', 'click', showWhatsNew);
+    on('wn-close', 'click', function () { closeSheet('wn-sheet'); });
+    on('wn-ok', 'click', function () { closeSheet('wn-sheet'); });
+    on('privacy-open', 'click', function () { openSheet('privacy-sheet'); });
+    on('privacy-close', 'click', function () { closeSheet('privacy-sheet'); });
+    on('privacy-ok', 'click', function () { closeSheet('privacy-sheet'); });
+    on('check-update', 'click', function () { checkUpdate(true); });
+    on('update-install', 'click', function () {
       if (updateBridge() && typeof NATIVE.installUpdate === 'function') {
         try { NATIVE.installUpdate(); } catch (e) {}
       }
     });
-    $('update-banner').addEventListener('click', function () {
+    on('update-banner', 'click', function () {
       go('settings');
       checkUpdate(true);
     });
-    $('splash').addEventListener('click', hideSplash);
-    $('make-backup').addEventListener('click', makeBackup);
-    $('copy-code').addEventListener('click', function () {
+    on('splash', 'click', hideSplash);
+    on('make-backup', 'click', makeBackup);
+    on('copy-code', 'click', function () {
       var txt = $('backup-box').value;
       if (!txt) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -994,10 +1005,10 @@
           function () { selectBox($('backup-box')); });
       } else selectBox($('backup-box'));
     });
-    $('restore-open').addEventListener('click', function () { setRestoreHint(''); openSheet('restore-sheet'); });
-    $('restore-close').addEventListener('click', function () { closeSheet('restore-sheet'); });
-    $('restore-do').addEventListener('click', doRestore);
-    $('wipe-open').addEventListener('click', function () {
+    on('restore-open', 'click', function () { setRestoreHint(''); openSheet('restore-sheet'); });
+    on('restore-close', 'click', function () { closeSheet('restore-sheet'); });
+    on('restore-do', 'click', doRestore);
+    on('wipe-open', 'click', function () {
       confirmAsk('مسح كل البيانات؟', 'كل الأوردرات والمصاريف هتتمسح من الفون. لو محتاجها، اعمل كود نسخة احتياطية الأول.', function () {
         S.orders = []; S.expenses = []; save();
         renderHome(); renderMonth(); renderExpenses();
@@ -1006,8 +1017,8 @@
     });
 
     // confirm
-    $('confirm-no').addEventListener('click', function () { confirmCb = null; closeSheet('confirm-sheet'); });
-    $('confirm-yes').addEventListener('click', function () {
+    on('confirm-no', 'click', function () { confirmCb = null; closeSheet('confirm-sheet'); });
+    on('confirm-yes', 'click', function () {
       var cb = confirmCb; confirmCb = null;
       closeSheet('confirm-sheet');
       if (cb) setTimeout(cb, 60);
@@ -1016,8 +1027,10 @@
     // backdrop taps
     ['order-sheet', 'expense-sheet', 'restore-sheet', 'confirm-sheet', 'photo-sheet',
       'ocr-sheet', 'wn-sheet', 'privacy-sheet'].forEach(function (id) {
-      $(id).addEventListener('click', function (e) {
-        if (e.target !== $(id) || id === 'confirm-sheet') return;
+      var bd = $(id);
+      if (!bd) return;
+      bd.addEventListener('click', function (e) {
+        if (e.target !== bd || id === 'confirm-sheet') return;
         if (id === 'order-sheet') closeOrderSheet(); else closeSheet(id);
       });
     });
@@ -1039,15 +1052,32 @@
     return false;
   };
 
-  /* ---------------- start ---------------- */
-  load();
-  refreshPhotoNames();
-  wire();
-  go('home');
-  setTimeout(hideSplash, 2400);
-  maybeWhatsNew();
-  // one quiet look for a newer build; offline it just does nothing
-  setTimeout(function () { checkUpdate(false); }, 2500);
+  /* ---------------- start ----------------
+     Nothing here is allowed to keep the app on the splash: each step is on
+     its own, and the splash also fades by CSS alone.
+  */
+  function step(fn) { try { fn(); } catch (e) { } }
+
+  function boot() {
+    step(load);
+    step(refreshPhotoNames);
+    step(wire);
+    step(function () { go('home'); });
+    step(function () { setTimeout(hideSplash, 2400); });
+    step(maybeWhatsNew);
+    // the update check is never on the way in: it runs later, in the
+    // background, and goes quiet when there is no network
+    step(function () {
+      setTimeout(function () { try { checkUpdate(false); } catch (e) {} }, 3500);
+    });
+  }
+
+  window.onerror = function () {
+    try { hideSplash(); } catch (e) {}
+    return false;
+  };
+
+  boot();
 
   // for the build's screenshot harness and for quick debugging
   window.Mandoub = {
