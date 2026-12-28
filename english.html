@@ -420,20 +420,25 @@ if(window.speechSynthesis){
   setTimeout(loadVoices, 400);
   setTimeout(function(){ loadVoices(); fillVoiceSelect(); }, 1600);
 }
+const RX_M = /male|man|david|george|daniel|alex|fred|rishi|arthur|oliver/i;
+const RX_F = /female|woman|samantha|karen|zira|tessa|fiona|susan|victoria/i;
+function voiceMatches(v, g){
+  if(!v || !v.name) return false;
+  if(g === "m") return RX_M.test(v.name) && !RX_F.test(v.name);
+  return RX_F.test(v.name);
+}
+function voicePitch(){
+  return S.gender === "m" ? 0.9 : 1.3;
+}
 function bestVoice(){
   const vs = enVoices();
   if(!vs.length) return null;
   if(S.voiceURI){ for(let i=0;i<vs.length;i++){ if(vkey(vs[i]) === S.voiceURI) return vs[i]; } }
-  const male = /male|man|david|george|daniel|alex|fred|rishi|arthur|oliver/i;
-  const female = /female|woman|samantha|karen|zira|tessa|fiona|susan|victoria/i;
   let pool = vs;
-  if(S.gender === "m"){
-    const m = vs.filter(v => male.test(v.name) && !/female/i.test(v.name));
-    if(m.length) pool = m;
-  } else {
-    const f = vs.filter(v => female.test(v.name));
-    if(f.length) pool = f;
-  }
+  const m = vs.filter(v => voiceMatches(v, "m"));
+  const f = vs.filter(v => voiceMatches(v, "f"));
+  if(S.gender === "m"){ if(m.length) pool = m; }
+  else { if(f.length) pool = f; }
   return pool.find(v => /Google|Samsung|Microsoft|Natural/i.test(v.name)) || pool[0];
 }
 let deferredPrompt = null;
@@ -514,9 +519,10 @@ function say(text){
   if(!window.speechSynthesis) return;
   try{ if(speechSynthesis.paused) speechSynthesis.resume(); }catch(e){}
   const a = new SpeechSynthesisUtterance(text);
-  a.lang = "en-US"; a.rate = Math.max(0.3, 0.85 * rateFactor()); a.pitch = 1;
+  a.lang = "en-US"; a.rate = Math.max(0.3, 0.85 * rateFactor());
   a.volume = (typeof S.vol === "number") ? S.vol : 1;
   const v = bestVoice(); if(v) a.voice = v;
+  a.pitch = voiceMatches(v, S.gender) ? 1 : voicePitch();
   speechSynthesis.speak(a);
 }
 function speak(){
@@ -566,11 +572,15 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.6.4";
+const VERSION = "1.6.5";
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
+  {v:"1.6.5", d:"28 ديسمبر 2026", items:[
+    "زرار «ست» و«رجل» بقى بيغيّر الصوت فعلاً — بنبرة مختلفة على طول، ولو فيه صوت ست على فونك بيختاره هو",
+    "زرار «ست» بينطق على طول عشان تسمع الفرق"
+  ]},
   {v:"1.6.4", d:"28 ديسمبر 2026", items:[
     "اختار الصوت بنفسك من كل الأصوات الإنجليزية اللي على فونك",
     "زرار «جرّب الصوت» بقى بينطق على طول، ومش بيقطع الكلام",
@@ -661,6 +671,7 @@ function openSettings(){
     '<div class="srow"><span>الصوت</span><select id="vsel" onchange="setVoice(this.value)"></select></div>' +
     '<div class="shint" id="vhint"></div>' +
     '<div class="srow"><span>نوع الصوت</span><div class="seg"><button id="gm" class="' + (S.gender === "m" ? "on" : "") + '" onclick="setGender(\'m\')">رجل</button><button id="gf" class="' + (S.gender === "f" ? "on" : "") + '" onclick="setGender(\'f\')">ست</button></div></div>' +
+    '<div class="shint">لو فونك فيه صوت إنجليزي واحد بس، الزرار بيغيّر نبرة الصوت نفسه عشان تفرق معاك.</div>' +
     '<div class="srow"><button class="ghost" onclick="testVoice()">جرّب الصوت</button></div>' +
 
     '<div class="sect">التعلم</div>' +
