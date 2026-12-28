@@ -115,8 +115,8 @@
   box-shadow:0 18px 50px rgba(109,92,255,.5);
 }
 [data-theme="dark"] .splash-welcome{
-  background:linear-gradient(90deg,#b8adff,#7c6bff);
-  -webkit-text-fill-color:transparent;color:#b8adff;
+  background:none;
+  color:#FFFFFF;
 }
 [data-theme="dark"] .sheet-backdrop{background:var(--sheet-dim)}
 [data-theme="dark"] .toast{background:#14141f;border:1px solid #2a2a3d;box-shadow:0 18px 40px rgba(0,0,0,.6)}
@@ -139,6 +139,19 @@
 [data-theme="dark"] .theme-btn .i-sun{display:block}
 [data-theme="dark"] .theme-btn .i-moon{display:none}
 .theme-btn:active{transform:scale(.94)}
+
+/* ---------- التاريخ بين سهمي التنقل ---------- */
+.day-date{
+  font-size:12.5px;font-weight:800;color:var(--ink);
+  padding:0 3px;white-space:nowrap;background:none;border:0;
+  min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:center;
+}
+.day-date.off{
+  color:var(--green-ink);background:var(--green-soft);
+  border:1px solid var(--green-line);border-radius:10px;
+  padding:5px 9px;font-size:12px;
+}
+.day-date.off:active{transform:scale(.97)}
 
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -185,9 +198,9 @@ b{font-weight:700}
   background:var(--green-soft);color:var(--green);
 }
 .brand-text{display:flex;flex-direction:column;min-width:0}
-.brand-text b{font-size:18px;letter-spacing:-.2px}
+.brand-text b{font-size:18px;letter-spacing:-.2px;white-space:nowrap}
 .brand-text small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.day-nav{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.day-nav{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0}
 .ghost-btn{
   height:36px;min-width:36px;padding:0 10px;border-radius:11px;
   background:var(--card);border:1px solid var(--line);
@@ -573,9 +586,10 @@ b{font-weight:700}
 .splash-welcome{
   position:absolute;top:13%;left:0;right:0;text-align:center;
   font-size:20px;font-weight:800;letter-spacing:2px;
-  background:linear-gradient(90deg,#0F7B5A,#57B394);
-  -webkit-background-clip:text;background-clip:text;
-  -webkit-text-fill-color:transparent;color:#0F7B5A;
+  /* نص عادي بلون واحد: الجرادينت-كليب بيتكسر في WebView على بعض الأجهزة
+     (بيطلع شريط ممتلئ والكلام نفسه يختفي)، فمفيش كليب هنا خالص. */
+  background:none;
+  color:var(--green-ink);
   animation:fadein .9s ease both;
 }
 @keyframes fadein{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}

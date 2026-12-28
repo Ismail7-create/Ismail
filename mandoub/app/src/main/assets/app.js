@@ -5,10 +5,14 @@
   'use strict';
 
   var STORE = 'mandoub.v1';
-  var VERSION = '1.2.6';
-  var BUILD = 9;
+  var VERSION = '1.2.7';
+  var BUILD = 10;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.2.7', d: '29 ديسمبر 2026', items: [
+      'إصلاح شاشة البداية: كلمة «مرحبا» كانت بتطلع شريط بنفسجي ممتلئ والكلام مش باين — بقت نص عادي بلون واضح (أبيض في الداكن، أخضر في الفاتح)',
+      'التاريخ بقى بين سهمي التنقل في أعلى الشاشة، وشيلنا التكرار من الهيدر — ودوس على التاريخ ترجع للنهاردة'
+    ]},
     { v: '1.2.6', d: '29 ديسمبر 2026', items: [
       'زرار في أعلى كل شاشة بيقلب بين الوضع الداكن والوضع الفاتح',
       'الاختيار بيتحفظ ويفضل زي ما هو في كل الشاشات والصفحات والشيتات',
@@ -302,7 +306,10 @@
   /* ---------------- render: home ---------------- */
   function renderHome() {
     var st = dayStats(dayKey);
-    $('home-date').textContent = dateLabel(dayKey);
+    /* التاريخ بين السهمين: «النهاردة · » و«امبارح · » مالهومش لازمة هناك،
+       والشيب الصغير هو اللي بيقول إنك مش على النهاردة */
+    $('home-date').textContent = dateLabel(dayKey)
+      .replace(/^(النهاردة|امبارح) · /, '');
     $('h-collected').textContent = fmt(st.collected);
     $('h-cash').textContent = fmt(st.cash);
     $('h-fawry').textContent = fmt(st.fawry);
@@ -314,7 +321,9 @@
 
     var pending = st.count - st.delivered;
     $('h-pending').textContent = pending > 0 ? (pending + ' لسه مااتسلّموش') : (st.count ? 'كله اتسلّم' : '');
-    $('today-btn').style.visibility = (dayKey === todayKey()) ? 'hidden' : 'visible';
+    var isToday = (dayKey === todayKey());
+    $('home-date').classList.toggle('off', !isToday);
+    $('home-date').setAttribute('aria-label', isToday ? 'التاريخ' : 'ارجع للنهاردة');
     $('next-day').disabled = (dayKey >= todayKey());
 
     var list = $('order-list');
@@ -1087,7 +1096,11 @@
       if (dayKey >= todayKey()) return;
       dayKey = addDays(dayKey, 1); renderHome();
     });
-    on('today-btn', 'click', function () { dayKey = todayKey(); renderHome(); });
+    on('home-date', 'click', function () {
+      if (dayKey === todayKey()) return;
+      dayKey = todayKey();
+      renderHome();
+    });
 
     // month navigation
     on('prev-month', 'click', function () {
