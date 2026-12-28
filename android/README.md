@@ -59,9 +59,7 @@ The password reaches the build through the environment (`KEYSTORE_FILE`,
 file outside the repo (`KEYSTORE_PROPERTIES=/path/to/keystore.properties`).
 `app/build.gradle` reads it from there and refuses a release build without it.
 
-Backup: the keystore (base64) and its password are also stored as this repo's
-Actions secrets `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`, which is what the CI
-workflow reads.
+Backup: the keystore (base64) is in this repo's Actions secret `KEYSTORE_BASE64` (refreshed for build 21) and as `/downloads/keys/english-daily-release.jks.b64`. The password is in the vault, entry "English Daily APK signing key v2". The `KEYSTORE_PASSWORD` secret still holds the password of the lost 28 Dec key - refresh it from the vault before enabling the CI workflow.
 
 **Keep a backup of the keystore file.** Lose it and every future update has to
 be a fresh app: Play Store and Android both identify an app by its signing key.
