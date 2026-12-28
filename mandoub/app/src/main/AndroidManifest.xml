@@ -28,5 +28,28 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- «قصّ السطر»: the rep drags a horizontal band onto one customer line
+             and only that strip is kept. Not exported: only this app opens it. -->
+        <activity
+            android:name=".CropActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection"
+            android:theme="@style/AppTheme" />
+
+        <!--
+          Lets the camera app write one temporary file for us, so taking a photo
+          needs no storage permission and no CAMERA permission (the photo is
+          taken by the phone's own camera app, not by this one).
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photofiles"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_paths" />
+        </provider>
     </application>
 </manifest>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The only thing the camera app is allowed to write: a throw-away file in
+     this app's own cache while a photo is being taken. The finished photo is
+     copied into the app's private files folder and the temp file is deleted. -->
+<paths>
+    <cache-path name="camera" path="camera/" />
+</paths>

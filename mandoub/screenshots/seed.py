@@ -5,7 +5,7 @@ jumps to one screen. Nothing here ships inside the APK.
 
     python3 screenshots/seed.py [outdir]      # default /tmp/mandoub-shots
 """
-import datetime, json, os, shutil, sys
+import datetime, json, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "app", "src", "main", "assets")
@@ -53,6 +53,9 @@ for i, who in enumerate(today_people):
           i != 9,
           "العميل طلب التأجيل لبعد العصر" if i == 9 else "")
     wb += 1
+# the last order of the day carries a photo, so the top card shows the thumbnail
+orders[-1]["photo"] = "demo.jpg"
+
 expense(TODAY, 25, "أكل", "فطار في الطريق")
 expense(TODAY, 20, "مواصلات", "توك توك")
 
@@ -74,6 +77,13 @@ for back in range(1, 8):
 data = {"rate": 4, "orders": orders, "expenses": expenses}
 
 SEED = """(function(){
+  // stand-in for the Android bridge, with one photo already "on the phone"
+  window.MandoubNative = {
+    photoDirUrl: function(){ return 'photos/'; },
+    listPhotos: function(){ return '[\\"demo.jpg\\"]'; },
+    pick: function(){},
+    deletePhoto: function(){}
+  };
   var DATA = %s;
   try { localStorage.setItem('mandoub.v1', JSON.stringify(DATA)); } catch(e){}
   var shot = new URLSearchParams(location.search).get('shot') || 'home';
@@ -89,6 +99,16 @@ SEED = """(function(){
       }, 120);
     } else if (shot === 'edit') {
       setTimeout(function(){ var r = document.querySelector('#order-list [data-order]'); if (r) r.click(); }, 100);
+    } else if (shot === 'add-photo') {
+      document.getElementById('tab-add').click();
+      setTimeout(function(){
+        document.getElementById('f-waybill').value = '45231';
+        document.getElementById('f-customer').value = 'أحمد سيد';
+        press('#keypad', ['1','9','5','0']);
+        if (window.Mandoub && window.Mandoub.photo) window.Mandoub.photo('demo.jpg');
+      }, 150);
+    } else if (shot === 'edit-photo') {
+      setTimeout(function(){ var r = document.querySelector('#order-list [data-order]'); if (r) r.click(); }, 120);
     } else if (shot === 'month') {
       document.querySelector('[data-go="month"]').click();
     } else if (shot === 'expenses') {
@@ -111,6 +131,9 @@ SEED = """(function(){
 })();""" % json.dumps(data, ensure_ascii=False)
 
 os.makedirs(OUT, exist_ok=True)
+subprocess.run([sys.executable, os.path.join(HERE, "demo_photo.py"),
+                os.path.join(OUT, "photos", "demo-page.jpg"),
+                os.path.join(OUT, "photos", "demo.jpg")], check=True)
 for name in os.listdir(ASSETS):
     src = os.path.join(ASSETS, name)
     dst = os.path.join(OUT, name)

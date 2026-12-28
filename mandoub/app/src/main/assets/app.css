@@ -376,6 +376,54 @@ b{font-weight:700}
 .switch.on{background:var(--green)}
 .switch.on span{transform:translateX(-24px)}
 
+/* ---------- order photo ---------- */
+.row-thumb{
+  width:56px;height:40px;flex:0 0 auto;border-radius:10px;overflow:hidden;
+  background:#EFF3F5;border:1px solid var(--line);display:block;
+}
+.row-thumb img{width:100%;height:100%;object-fit:cover;object-position:50% 50%;display:block}
+.photo-block{margin:0 0 12px}
+.photo-add{
+  width:100%;height:52px;border-radius:14px;border:1.5px dashed #C9D6DD;background:#fff;
+  color:var(--ink-soft);font-size:14.5px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.photo-add:active{background:#F1F5F7}
+.photo-have{display:flex;flex-direction:column;gap:8px}
+.photo-frame{
+  display:block;width:100%;padding:0;border-radius:16px;overflow:hidden;
+  border:1px solid var(--line);background:#EFF3F5;line-height:0;
+}
+.photo-frame img{width:100%;max-height:190px;object-fit:contain;background:#fff;display:block}
+.photo-actions{display:flex;gap:8px}
+.photo-actions .outline-btn,.photo-actions .danger-btn{flex:1;height:44px;font-size:13.5px}
+.photo-missing{
+  font-size:12.5px;color:var(--red);background:var(--red-soft);border:1px solid #F3CFD5;
+  border-radius:12px;padding:9px 12px;text-align:center;font-weight:600;
+}
+.photo-choice{display:flex;flex-direction:column;gap:10px;padding-bottom:6px}
+.photo-opt{
+  display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;
+  column-gap:12px;row-gap:2px;align-items:center;text-align:right;
+  background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;
+  box-shadow:var(--shadow);
+}
+.photo-opt svg{grid-row:1 / span 2;color:var(--green)}
+.photo-opt b{font-size:15.5px;font-weight:800}
+.photo-opt small{font-size:12.5px;color:var(--muted)}
+.photo-opt:active{background:#F7FAFB}
+.photo-view{
+  position:fixed;inset:0;z-index:90;background:rgba(8,16,20,.94);
+  display:flex;align-items:center;justify-content:center;padding:18px;
+  animation:bdin .15s ease-out;
+}
+.photo-view img{max-width:100%;max-height:100%;border-radius:12px;display:block}
+.photo-view-close{
+  position:absolute;top:calc(14px + env(safe-area-inset-top));left:14px;
+  width:42px;height:42px;border-radius:14px;background:rgba(255,255,255,.16);
+  color:#fff;font-size:16px;font-weight:700;display:grid;place-items:center;
+}
+
 /* ---------- toast ---------- */
 .toast{
   position:fixed;left:50%;bottom:calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom));

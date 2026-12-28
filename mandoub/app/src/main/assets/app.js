@@ -5,7 +5,7 @@
   'use strict';
 
   var STORE = 'mandoub.v1';
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   var DAYS_SHORT = ['حد','اتنين','تلات','أربع','خميس','جمعة','سبت'];
@@ -38,6 +38,69 @@
   }
   function money(n) { return fmt(n) + ' ج.م'; }
 
+  /* ---------------- photos ----------------
+     A photo is one JPEG in the app's private files folder. The order only
+     keeps its file name, so the text backup code carries the name and not the
+     picture: restore it on the same phone and the photo is still there, on
+     another phone the order just shows no photo.
+  */
+  var NATIVE = window.MandoubNative || null;
+  function nativeOk() { return !!(NATIVE && typeof NATIVE.pick === 'function'); }
+  var photoBase = (function () {
+    if (!nativeOk()) return 'photos/';   // the screenshot harness only
+    try { if (location.protocol === 'file:') return NATIVE.photoDirUrl(); } catch (e) {}
+    return location.origin + '/photos/';
+  })();
+  var photoNames = null;      // names of the photo files that are on this phone
+  function refreshPhotoNames() {
+    photoNames = null;
+    if (!nativeOk()) return;
+    try {
+      var arr = JSON.parse(NATIVE.listPhotos() || '[]');
+      photoNames = {};
+      arr.forEach(function (n) { photoNames[n] = 1; });
+    } catch (e) { photoNames = null; }
+  }
+  function photoName(v) {
+    var n = String(v || '');
+    return /^[a-z0-9.\-]{1,60}\.jpg$/.test(n) ? n : '';
+  }
+  function photoExists(name) {
+    if (!name) return false;
+    if (!nativeOk()) return true;      // harness: trust the seed
+    if (!photoNames) return true;      // unknown: let the <img> try
+    return !!photoNames[name];
+  }
+  function photoUrl(name) { return photoBase + name; }
+  var photoToken = 0, photoBusy = false, photoTimer = null, photoRemoved = [];
+
+  function closeOrderSheet() {
+    // a photo added and then abandoned (sheet closed without saving) is not
+    // worth keeping: nothing points at it any more.
+    if (draft && draft.photo) {
+      var used = {};
+      S.orders.forEach(function (o) { if (o.photo) used[o.photo] = 1; });
+      if (!used[draft.photo]) { rememberRemoved(draft.photo); cleanupPhotos(); }
+    }
+    closeSheet('order-sheet');
+  }
+  function rememberRemoved(name) {
+    if (name && photoRemoved.indexOf(name) < 0) photoRemoved.push(name);
+  }
+  function cleanupPhotos() {
+    if (!photoRemoved.length) return;
+    var used = {};
+    S.orders.forEach(function (o) { if (o.photo) used[o.photo] = 1; });
+    if (nativeOk()) {
+      photoRemoved.forEach(function (n) {
+        if (used[n]) return;
+        try { NATIVE.deletePhoto(n); } catch (e) {}
+      });
+    }
+    photoRemoved = [];
+    refreshPhotoNames();
+  }
+
   /* ---------------- storage ---------------- */
   function load() {
     var raw = null;
@@ -66,6 +129,7 @@
       pay: o.pay === 'fawry' ? 'fawry' : 'cash',
       delivered: o.delivered !== false,
       note: String(o.note || '').slice(0, 200),
+      photo: photoName(o.photo),
       ts: num(o.ts, Date.now())
     };
   }
@@ -171,7 +235,10 @@
       var wb = o.waybill ? '#' + esc(o.waybill) : 'بدون رقم';
       var cust = o.customer ? esc(o.customer) : 'عميل بدون اسم';
       var note = o.note ? '<div class="row-note">✎ ' + esc(o.note) + '</div>' : '';
-      return '<button class="row" data-order="' + o.id + '">' +
+      var thumb = (o.photo && photoExists(o.photo))
+        ? '<span class="row-thumb"><img src="' + esc(photoUrl(o.photo)) + '" alt="" onerror="this.parentNode.remove()"></span>'
+        : '';
+      return '<button class="row" data-order="' + o.id + '">' + thumb +
         '<div class="row-main">' +
           '<div class="row-top"><span class="wb">' + wb + '</span>' + payBadge + stateBadge + '</div>' +
           '<div class="row-sub">' + cust + '</div>' + note +
@@ -281,7 +348,7 @@
   function openSheet(id) { $(id).hidden = false; document.body.style.overflow = 'hidden'; }
   function closeSheet(id) { $(id).hidden = true; document.body.style.overflow = ''; }
   function anySheetOpen() {
-    return ['order-sheet', 'expense-sheet', 'restore-sheet', 'confirm-sheet'].some(function (id) { return !$(id).hidden; });
+    return ['order-sheet', 'expense-sheet', 'restore-sheet', 'confirm-sheet', 'photo-sheet'].some(function (id) { return !$(id).hidden; });
   }
 
   /* ---------------- order sheet ---------------- */
@@ -291,8 +358,9 @@
     var o = id ? S.orders.filter(function (x) { return x.id === id; })[0] : null;
     draft = o ? JSON.parse(JSON.stringify(o)) : {
       id: null, date: dayKey, waybill: '', customer: '', amount: 0,
-      pay: 'cash', delivered: true, note: '', ts: Date.now()
+      pay: 'cash', delivered: true, note: '', photo: '', ts: Date.now()
     };
+    if (!draft.photo) draft.photo = '';
     $('order-title').textContent = o ? 'تعديل الأوردر' : 'أوردر جديد';
     $('order-delete').hidden = !o;
     $('f-waybill').value = draft.waybill;
@@ -302,6 +370,7 @@
     paintAmount();
     setPay(draft.pay);
     setDelivered(draft.delivered);
+    renderPhoto();
     openSheet('order-sheet');
     if (!o) setTimeout(function () { try { $('f-waybill').focus(); } catch (e) {} }, 240);
   }
@@ -352,6 +421,7 @@
       pay: draft.pay,
       delivered: draft.delivered,
       note: $('f-note').value.trim(),
+      photo: draft.photo || '',
       ts: draft.id ? draft.ts : Date.now()
     };
     if (draft.id) {
@@ -360,6 +430,7 @@
       S.orders.push(payload);
     }
     save();
+    cleanupPhotos();
     closeSheet('order-sheet');
     if (view !== 'home') go('home'); else renderHome();
     if (view === 'month') renderMonth();
@@ -369,8 +440,10 @@
     var id = draft && draft.id;
     if (!id) return;
     confirmAsk('حذف الأوردر؟', 'الأوردر هيتشال من اليوم ومن حساب العمولة.', function () {
+      var gone = S.orders.filter(function (o) { return o.id === id; })[0];
+      if (gone && gone.photo) rememberRemoved(gone.photo);
       S.orders = S.orders.filter(function (o) { return o.id !== id; });
-      save(); closeSheet('order-sheet'); renderHome(); toast('اتحذف');
+      save(); cleanupPhotos(); closeSheet('order-sheet'); renderHome(); toast('اتحذف');
     });
   }
 
@@ -428,6 +501,77 @@
     });
   }
 
+  /* ---------------- photo sheet ---------------- */
+  function askPhoto() {
+    if (!nativeOk()) { toast('الصور بتشتغل جوه التطبيق بس'); return; }
+    if (photoBusy) { toast('استنى الصورة تخلص'); return; }
+    openSheet('photo-sheet');
+  }
+  function pickPhoto(kind) {
+    closeSheet('photo-sheet');
+    if (!nativeOk()) return;
+    photoBusy = true;
+    photoToken++;
+    var tok = 't' + photoToken;
+    try { NATIVE.pick(kind, tok); }
+    catch (e) { photoBusy = false; toast('مش عرفت أفتح الكاميرا'); return; }
+    clearTimeout(photoTimer);
+    photoTimer = setTimeout(function () { photoBusy = false; }, 180000);
+  }
+  function setDraftPhoto(name) {
+    if (!draft || !name) return;
+    if (draft.photo && draft.photo !== name) rememberRemoved(draft.photo);
+    draft.photo = name;
+    refreshPhotoNames();
+    renderPhoto();
+    toast('الصورة اتضافت');
+  }
+  function clearDraftPhoto() {
+    if (!draft) return;
+    if (draft.photo) rememberRemoved(draft.photo);
+    draft.photo = '';
+    renderPhoto();
+  }
+  function renderPhoto() {
+    var name = draft && draft.photo;
+    $('photo-add').hidden = !!name;
+    $('photo-have').hidden = !name;
+    $('photo-missing').hidden = true;
+    if (!name) { $('photo-img').removeAttribute('src'); return; }
+    var ok = photoExists(name);
+    $('photo-open').hidden = !ok;
+    $('photo-missing').hidden = ok;
+    if (ok) $('photo-img').src = photoUrl(name);
+    else $('photo-img').removeAttribute('src');
+  }
+  function openPhotoView(src) {
+    if (!src) return;
+    $('photo-view-img').src = src;
+    $('photo-view').hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+  function closePhotoView() {
+    $('photo-view').hidden = true;
+    $('photo-view-img').removeAttribute('src');
+    if (!anySheetOpen()) document.body.style.overflow = '';
+  }
+  // what the Android side calls when the camera or the gallery answers
+  window.MandoubPhoto = {
+    onResult: function (token, name, error) {
+      photoBusy = false;
+      clearTimeout(photoTimer);
+      if (token !== 't' + photoToken) return;
+      if (error === 'cancel') return;
+      if (error) {
+        toast(error === 'nocamera' ? 'مفيش كاميرا على الفون'
+          : error === 'nogallery' ? 'مفيش تطبيق صور على الفون'
+          : 'مش عرفت أحفظ الصورة');
+        return;
+      }
+      setDraftPhoto(name);
+    }
+  };
+
   /* ---------------- confirm ---------------- */
   function confirmAsk(title, text, cb) {
     $('confirm-title').textContent = title;
@@ -472,6 +616,7 @@
       closeSheet('restore-sheet');
       $('restore-box').value = '';
       setRestoreHint('');
+      refreshPhotoNames();
       renderSettings(); renderHome(); renderMonth(); renderExpenses();
       toast('رجعت ' + orders.length + ' أوردر');
     });
@@ -538,7 +683,7 @@
     });
 
     // order sheet
-    $('order-close').addEventListener('click', function () { closeSheet('order-sheet'); });
+    $('order-close').addEventListener('click', closeOrderSheet);
     $('order-save').addEventListener('click', saveOrder);
     $('order-delete').addEventListener('click', deleteOrder);
     $('keypad').addEventListener('click', function (e) {
@@ -548,6 +693,24 @@
       var b = e.target.closest('[data-pay]'); if (b) setPay(b.getAttribute('data-pay'));
     });
     $('delivered-switch').addEventListener('click', function () { setDelivered(!draft.delivered); });
+
+    // photo of the order
+    $('photo-add').addEventListener('click', askPhoto);
+    $('photo-replace').addEventListener('click', askPhoto);
+    $('photo-remove').addEventListener('click', clearDraftPhoto);
+    $('photo-camera').addEventListener('click', function () { pickPhoto('camera'); });
+    $('photo-gallery').addEventListener('click', function () { pickPhoto('gallery'); });
+    $('photo-close').addEventListener('click', function () { closeSheet('photo-sheet'); });
+    $('photo-open').addEventListener('click', function () {
+      if (draft && draft.photo) openPhotoView(photoUrl(draft.photo));
+    });
+    $('photo-view').addEventListener('click', closePhotoView);
+    $('photo-view-close').addEventListener('click', closePhotoView);
+    $('photo-img').addEventListener('error', function () {
+      if (!draft || !draft.photo) return;
+      $('photo-open').hidden = true;
+      $('photo-missing').hidden = false;
+    });
 
     // expense sheet
     $('add-expense').addEventListener('click', openExpense);
@@ -598,9 +761,10 @@
     });
 
     // backdrop taps
-    ['order-sheet', 'expense-sheet', 'restore-sheet', 'confirm-sheet'].forEach(function (id) {
+    ['order-sheet', 'expense-sheet', 'restore-sheet', 'confirm-sheet', 'photo-sheet'].forEach(function (id) {
       $(id).addEventListener('click', function (e) {
-        if (e.target === $(id) && id !== 'confirm-sheet') closeSheet(id);
+        if (e.target !== $(id) || id === 'confirm-sheet') return;
+        if (id === 'order-sheet') closeOrderSheet(); else closeSheet(id);
       });
     });
   }
@@ -608,16 +772,19 @@
 
   /* ---------------- android back ---------------- */
   window.__onBack = function () {
+    if (!$('photo-view').hidden) { closePhotoView(); return true; }
     if (!$('confirm-sheet').hidden) { closeSheet('confirm-sheet'); return true; }
-    if (!$('order-sheet').hidden) { closeSheet('order-sheet'); return true; }
+    if (!$('order-sheet').hidden) { closeOrderSheet(); return true; }
     if (!$('expense-sheet').hidden) { closeSheet('expense-sheet'); return true; }
     if (!$('restore-sheet').hidden) { closeSheet('restore-sheet'); return true; }
+    if (!$('photo-sheet').hidden) { closeSheet('photo-sheet'); return true; }
     if (view !== 'home') { go('home'); return true; }
     return false;
   };
 
   /* ---------------- start ---------------- */
   load();
+  refreshPhotoNames();
   wire();
   go('home');
 
@@ -625,6 +792,7 @@
   window.Mandoub = {
     go: go, openOrder: openOrder, openExpense: openExpense,
     state: function () { return S; },
+    photo: function (name) { setDraftPhoto(name); },
     reload: function () { load(); renderHome(); renderMonth(); renderExpenses(); renderSettings(); }
   };
 })();

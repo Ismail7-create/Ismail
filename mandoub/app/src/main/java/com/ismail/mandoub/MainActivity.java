@@ -2,12 +2,21 @@ package com.ismail.mandoub;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Matrix;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -15,8 +24,20 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
+import androidx.core.content.FileProvider;
+import androidx.exifinterface.media.ExifInterface;
 import androidx.webkit.WebViewAssetLoader;
+
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.Random;
 
 /**
  * «المندوب» — حساب اليومية للمندوب.
@@ -28,6 +49,13 @@ import androidx.webkit.WebViewAssetLoader;
  * after the phone restarts. Nothing is ever fetched from the network: the app
  * declares no permissions at all, and the asset loader answers every request
  * from inside the APK.
+ *
+ * A photo attached to an order is taken by the phone's own camera app or picked
+ * from the gallery, through a plain Intent. That needs no CAMERA permission and
+ * no storage permission: the camera writes one temporary file through a
+ * FileProvider, and the gallery hands back a read-only URI. The photo is then
+ * shrunk (longest side 1600 px, JPEG 80) into the app's private files folder
+ * and served to the page from there.
  */
 public class MainActivity extends Activity {
 
@@ -35,6 +63,15 @@ public class MainActivity extends Activity {
     private static final String START_URL = "https://" + HOST + "/assets/index.html";
     private static final String BG = "#F3F6F8";
     private static final String BAR = "#FFFFFF";
+
+    /** Longest side of a stored photo, in pixels. */
+    private static final int MAX_SIDE = 1600;
+    /** JPEG quality of a stored photo. */
+    private static final int JPEG_QUALITY = 80;
+
+    private static final int REQ_CAMERA = 4101;
+    private static final int REQ_GALLERY = 4102;
+    private static final int REQ_CROP = 4103;
 
     /**
      * Asks the page what the back button should do. It answers 1 when it closed
@@ -45,11 +82,22 @@ public class MainActivity extends Activity {
             "(function(){try{return (window.__onBack&&window.__onBack())?1:0;}catch(e){return 0;}})()";
 
     private WebView web;
+    private File photoDir;
+    private File cameraDir;
+    private File cameraTmp;
+    private Uri cameraUri;
+    private File cropTmp;
+    private String pendingToken;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        photoDir = new File(getFilesDir(), "photos");
+        if (!photoDir.isDirectory()) photoDir.mkdirs();
+        cameraDir = new File(getCacheDir(), "camera");
+        if (!cameraDir.isDirectory()) cameraDir.mkdirs();
+        sweepCameraCache();
         Window w = getWindow();
         w.setStatusBarColor(Color.parseColor(BG));
         w.setNavigationBarColor(Color.parseColor(BAR));
@@ -57,6 +105,16 @@ public class MainActivity extends Activity {
             w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         }
         buildWebView(savedInstanceState);
+    }
+
+    /** Leftovers from a photo that was taken but never kept. */
+    private void sweepCameraCache() {
+        File[] old = cameraDir.listFiles();
+        if (old == null) return;
+        long cutoff = System.currentTimeMillis() - 3600_000L;
+        for (File f : old) {
+            if (f.isFile() && f.lastModified() < cutoff) f.delete();
+        }
     }
 
     private void buildWebView(Bundle savedInstanceState) {
@@ -86,7 +144,13 @@ public class MainActivity extends Activity {
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .setDomain(HOST)
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                // The order photos live in the app's files folder and are handed
+                // to the page from the same origin as the interface, so <img>
+                // and the full-size view work exactly like on a web page.
+                .addPathHandler("/photos/", new PhotosHandler())
                 .build();
+
+        view.addJavascriptInterface(new PhotoBridge(), "MandoubNative");
 
         view.setWebViewClient(new WebViewClient() {
             @Override
@@ -146,6 +210,228 @@ public class MainActivity extends Activity {
         } else {
             view.loadUrl(START_URL);
         }
+    }
+
+    /* ==================== photos ==================== */
+
+    /** Serves /photos/<name>.jpg out of the app's private files folder. */
+    private class PhotosHandler implements WebViewAssetLoader.PathHandler {
+        @Override
+        public WebResourceResponse handle(String path) {
+            try {
+                String name = path;
+                int q = name.indexOf('?');
+                if (q >= 0) name = name.substring(0, q);
+                name = Uri.decode(name);
+                if (!isPhotoName(name)) return notFound();
+                File f = new File(photoDir, name);
+                if (!f.isFile()) return notFound();
+                WebResourceResponse r = new WebResourceResponse("image/jpeg", null, new FileInputStream(f));
+                r.setStatusCodeAndReasonPhrase(200, "OK");
+                return r;
+            } catch (Exception e) {
+                return notFound();
+            }
+        }
+
+        private WebResourceResponse notFound() {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+                    new java.util.HashMap<String, String>(), null);
+        }
+    }
+
+    /** A name this app made up: no slashes, no surprises. */
+    private static boolean isPhotoName(String name) {
+        if (name == null) return false;
+        if (!name.endsWith(".jpg")) return false;
+        if (name.length() < 5 || name.length() > 60) return false;
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            boolean ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-';
+            if (!ok) return false;
+        }
+        return true;
+    }
+
+    /**
+     * What the page can call: window.MandoubNative
+     *
+     *   photoDirUrl()      where the photo files live, for the file:// fallback
+     *   listPhotos()       JSON array of the photo names on this phone
+     *   pick(kind, token)  kind is "camera" or "gallery"; the answer comes back
+     *                      in window.MandoubPhoto.onResult(token, name, error)
+     *   deletePhoto(name)  removes one photo file
+     */
+    private class PhotoBridge {
+
+        @JavascriptInterface
+        public String photoDirUrl() {
+            return "file://" + photoDir.getAbsolutePath() + "/";
+        }
+
+        @JavascriptInterface
+        public String listPhotos() {
+            StringBuilder sb = new StringBuilder("[");
+            File[] files = photoDir.listFiles();
+            if (files != null) {
+                boolean first = true;
+                for (File f : files) {
+                    String n = f.getName();
+                    if (!f.isFile() || !isPhotoName(n)) continue;
+                    if (!first) sb.append(',');
+                    sb.append(JSONObject.quote(n));
+                    first = false;
+                }
+            }
+            return sb.append(']').toString();
+        }
+
+        @JavascriptInterface
+        public void pick(final String kind, final String token) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    startPick(kind, token);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void deletePhoto(final String name) {
+            if (!isPhotoName(name)) return;
+            File f = new File(photoDir, name);
+            if (f.isFile()) f.delete();
+        }
+    }
+
+    private void startPick(String kind, String token) {
+        if (pendingToken != null) {
+            // One photo at a time; the page only asks again after an answer.
+            return;
+        }
+        pendingToken = token;
+        if ("camera".equals(kind)) {
+            if (!startCamera()) {
+                pendingToken = null;
+                jsResult(token, null, "nocamera");
+            }
+        } else {
+            if (!startGallery()) {
+                pendingToken = null;
+                jsResult(token, null, "nogallery");
+            }
+        }
+    }
+
+    private boolean startCamera() {
+        try {
+            cameraTmp = new File(cameraDir, "cap-" + System.currentTimeMillis() + ".jpg");
+            cameraUri = FileProvider.getUriForFile(this, getPackageName() + ".photofiles", cameraTmp);
+            Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            i.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            // Some camera apps check the grant per activity instead of taking
+            // the intent flag.
+            for (ResolveInfo ri : getPackageManager().queryIntentActivities(i, 0)) {
+                if (ri.activityInfo == null) continue;
+                grantUriPermission(ri.activityInfo.packageName, cameraUri,
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
+            startActivityForResult(i, REQ_CAMERA);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            cameraTmp = null;
+            cameraUri = null;
+            return false;
+        } catch (Exception e) {
+            cameraTmp = null;
+            cameraUri = null;
+            return false;
+        }
+    }
+
+    private boolean startGallery() {
+        try {
+            Intent i;
+            if (Build.VERSION.SDK_INT >= 33) {
+                // The system photo picker: no permission, and it cannot see
+                // anything the rep did not pick.
+                i = new Intent(MediaStore.ACTION_PICK_IMAGES);
+                i.setType("image/*");
+            } else {
+                i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("image/*");
+            }
+            startActivityForResult(i, REQ_GALLERY);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQ_CROP) {
+            if (cropTmp != null) {
+                cropTmp.delete();
+                cropTmp = null;
+            }
+            String token = pendingToken;
+            pendingToken = null;
+            String name = (resultCode == RESULT_OK && data != null)
+                    ? data.getStringExtra(CropActivity.EXTRA_NAME) : null;
+            jsResult(token, name, name == null ? "cancel" : null);
+            return;
+        }
+        if (requestCode != REQ_CAMERA && requestCode != REQ_GALLERY) return;
+
+        final File tmp = cameraTmp;
+        final Uri outUri = cameraUri;
+        cameraTmp = null;
+        cameraUri = null;
+
+        Uri src = requestCode == REQ_CAMERA ? outUri : (data != null ? data.getData() : null);
+        if (resultCode != RESULT_OK || src == null) {
+            if (tmp != null) tmp.delete();
+            String token = pendingToken;
+            pendingToken = null;
+            jsResult(token, null, "cancel");
+            return;
+        }
+
+        // Whatever was taken or picked goes through «قصّ السطر» first: the rep
+        // drags the band onto one customer line and only that strip is kept.
+        if (tmp != null) cropTmp = tmp;
+        try {
+            Intent i = new Intent(this, CropActivity.class);
+            i.setData(src);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(i, REQ_CROP);
+        } catch (Exception e) {
+            if (cropTmp != null) {
+                cropTmp.delete();
+                cropTmp = null;
+            }
+            String token = pendingToken;
+            pendingToken = null;
+            jsResult(token, null, "save");
+        }
+    }
+
+    /** Hands the answer back to the page. */
+    private void jsResult(String token, String name, String error) {
+        WebView v = web;
+        if (v == null) return;
+        String js = "window.MandoubPhoto&&window.MandoubPhoto.onResult("
+                + JSONObject.quote(token == null ? "" : token) + ","
+                + (name == null ? "null" : JSONObject.quote(name)) + ","
+                + (error == null ? "null" : JSONObject.quote(error)) + ")";
+        v.evaluateJavascript(js, null);
     }
 
     @Override
