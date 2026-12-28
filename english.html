@@ -116,6 +116,22 @@ button:active{transform:scale(.97)}
 .instbar span{flex:1;line-height:1.6}
 .instbar button{flex:0 0 auto;background:#fff;color:#3b2bd6;border:none;padding:9px 14px;border-radius:12px;font-weight:700;font-size:13px}
 .instbar button.xi{background:transparent;color:#fff;font-weight:400;font-size:16px;padding:4px 6px}
+.intro{position:fixed;inset:0;z-index:125;display:none;align-items:center;justify-content:center;padding:18px;background:radial-gradient(900px 500px at 50% 20%,#1b1436 0%,#08080f 65%);overflow:auto}
+.intro.show{display:flex}
+.introbox{width:100%;max-width:440px;background:#0f0f18;border:1px solid #262636;border-radius:26px;padding:26px 20px 22px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.introico{width:78px;height:78px;margin:0 auto;border-radius:22px;background:linear-gradient(135deg,#7c6bff,#4c1fd4);display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800;color:#fff;box-shadow:0 14px 34px rgba(109,92,255,.45)}
+.introbox h2{margin:18px 0 6px;font-size:21px;color:#fff}
+.introsub{margin:0 0 18px;font-size:13px;color:#8b90a8;line-height:1.9}
+.iflist{text-align:right}
+.if{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #1e1e2c}
+.if:first-child{border-top:none}
+.ifi{flex:0 0 auto;font-size:19px;line-height:1.4}
+.ift b{display:block;font-size:13.5px;color:#fff;font-weight:700}
+.ift span{display:block;font-size:12px;color:#8b90a8;line-height:1.8;margin-top:2px}
+.introver{margin-top:16px;font-size:11px;color:#4d5271}
+.introbtn{width:100%;margin-top:16px;padding:15px;font-size:15px}
+.endline{font-size:12px;color:#6b7190;margin-top:16px}
+.endname{font-size:15px;font-weight:800;color:#fff;margin-top:4px}
 .upbar{position:fixed;left:12px;right:12px;top:10px;z-index:105;display:none;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#7c6bff,#5b46ff);color:#fff;font-size:13px;box-shadow:0 12px 30px rgba(109,92,255,.45)}
 .upbar.show{display:flex}
 .upbar span{flex:1;line-height:1.7}
@@ -129,6 +145,7 @@ button:active{transform:scale(.97)}
 </head>
 <body>
 <div id="dimmer"></div>
+<div id="intro" class="intro"></div>
 <div id="instbar" class="instbar"><span>ثبّت التطبيق على الشاشة، يفتح زي أي تطبيق من غير كروم</span><button onclick="installApp()">ثبّت</button><button class="xi" onclick="skipInstall()">✕</button></div>
 <div id="spd" class="spdbox"><button id="spd1" onclick="setRate(1)"><span dir="ltr">×1</span></button><button id="spd075" onclick="setRate(0.75)"><span dir="ltr">×0.75</span></button><button id="spd05" onclick="setRate(0.5)"><span dir="ltr">×0.5</span></button></div>
 <div id="quick" class="quick"><div class="qtitle" id="qtitle"></div><input id="qrange" class="rng" type="range" min="0" max="100" oninput="quickSet(this.value)"><div class="qhint" id="qhint"></div></div>
@@ -403,6 +420,41 @@ function installApp(){
   deferredPrompt = null;
   if(p && p.userChoice){ p.userChoice.then(function(){ hideInstBar(); }).catch(function(){}); } else { hideInstBar(); }
 }
+function showIntro(fromSettings){
+  const el = $("intro"); if(!el) return;
+  const nW = (typeof BANK !== "undefined" && BANK.length) ? BANK.length : 0;
+  const nS = (typeof SENT !== "undefined" && SENT.length) ? SENT.length : 0;
+  const rows = [
+    ["📚", nW + " كلمة و " + nS + " جملة", "من كلام الشغل والحياة اليومية، مش كلام كتب"],
+    ["🔊", "نطق لكل حاجة", "الكلمة لوحدها والجملة لوحدها، والسرعة انت اللي تختارها"],
+    ["🎧", "اختبر نطقك", "بتتكلم في الميكروفون والتطبيق يقولك نطقك صح ولا محتاج تمرين"],
+    ["✍️", "مراجعة بجد", "مراجعة بالكتابة للكلمات، ومراجعة للجمل، عشان تثبّت اللي اتعلمته"],
+    ["📈", "تشوف تقدمك", "المرحلة، وسلسلة الأيام اللي متواصل فيها، وكام كلمة عرفت"],
+    ["📴", "شغال من غير نت", "وبيتثبت على الشاشة، يفتح زي أي تطبيق في أي وقت"]
+  ];
+  let html = '<div class="introbox">' +
+    '<div class="introico">E</div>' +
+    '<h2>أهلاً بيك في English Daily</h2>' +
+    '<p class="introsub">إنجليزي الشغل والحياة، كل يوم شوية صغيرة، وتشوف نفسك بتتحسن.</p>' +
+    '<div class="iflist">';
+  rows.forEach(function(r){
+    html += '<div class="if"><span class="ifi">' + r[0] + '</span><div class="ift"><b>' + r[1] + '</b><span>' + r[2] + '</span></div></div>';
+  });
+  html += '</div>' +
+    '<div class="introver">الإصدار ' + VERSION + '</div>' +
+    '<button class="pri introbtn" onclick="closeIntro()">' + (fromSettings ? "تمام" : "يلا نبدأ") + '</button>' +
+    '</div>';
+  el.innerHTML = html;
+  el.classList.add("show");
+}
+function closeIntro(){
+  const el = $("intro"); if(el) el.classList.remove("show");
+  try{ localStorage.setItem("eng_intro_done","1"); }catch(e){}
+}
+function maybeIntro(){
+  try{ if(localStorage.getItem("eng_intro_done") === "1") return; }catch(e){}
+  setTimeout(function(){ showIntro(false); }, 700);
+}
 function rateFactor(){ var r = (typeof S.rate === "number") ? S.rate : 1; return (r === 1 || r === 0.75 || r === 0.5) ? r : 1; }
 function rateLabel(){ var r = rateFactor(); return '⚡ <span dir="ltr">×' + r + '</span>'; }
 function toggleSpeed(ev){
@@ -477,15 +529,15 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.5.0";
+const VERSION = "1.6.0";
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
-  {v:"1.5.0", d:"28 ديسمبر 2026", items:[
-    "زرار «ثبّت التطبيق» جوه التطبيق وفي الإعدادات — يخليه يفتح زي أي تطبيق من الشاشة الرئيسية",
-    "شريط تثبيت بيظهر مرة واحدة تحت، وتقدر تقفله",
-    "لو التطبيق متثبت خلاص، بيقولك كده في الإعدادات"
+  {v:"1.6.0", d:"28 ديسمبر 2026", items:[
+    "أول مرة تفتح التطبيق، بتظهرلك شاشة ترحيب بتعرّفك بكل المميزات والإصدار",
+    "تقدر تشوفها في أي وقت من الإعدادات: «مميزات التطبيق»",
+    "آخر صفحة «حول» بقى فيها تحية وتوقيع"
   ]}
 ];
 function esc2(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -575,6 +627,7 @@ function openSettings(){
     '<div class="srow"><button class="ghost" onclick="shareApp()">شارك التطبيق</button></div>' +
 
     '<div class="sect">التطبيق</div>' +
+    '<div class="srow"><span>مميزات التطبيق</span><button class="ghost" onclick="showIntro(true)">اعرض</button></div>' +
     (isStandalone()
       ? '<div class="srow"><span>التطبيق متثبت على الشاشة ✓</span></div>'
       : '<div class="srow"><span>ثبّت التطبيق على الشاشة</span><button class="ghost" onclick="installApp()">ثبّت</button></div>') +
@@ -586,7 +639,9 @@ function openSettings(){
     '<div class="about"><div class="aboutname">م/ إسماعيل أحمد</div>' +
       '<div class="abouttxt">تطبيق تعلّم إنجليزي عربي الأول، مبني حوالين كلام الشغل والحياة اليومية. بيعمل أوفلاين بالكامل.</div>' +
       '<a class="wabtn" href="https://wa.me/201026458542" target="_blank" rel="noopener">تواصل معايا على واتساب</a>' +
-      '<div class="ver">الإصدار ' + VERSION + '</div></div>' +
+      '<div class="ver">الإصدار ' + VERSION + '</div>' +
+      '<div class="endline">تجربة سعيدة</div>' +
+      '<div class="endname">م/ إسماعيل أحمد</div></div>' +
 
     '<div class="srow" style="margin-top:16px"><button class="danger" onclick="wipeAll()">صفّر التقدم</button></div>' +
     '<div class="srow"><button class="ghost" onclick="exitApp()">خروج</button></div>' +
@@ -738,10 +793,11 @@ pick(); render();
 setTimeout(hideSplash, 2400);
 setTimeout(function(){ checkUpdate(true); }, 3200);
 setTimeout(maybeShowInstall, 4200);
+setTimeout(maybeIntro, 2600);
 setTimeout(checkWhatsNew, 3000);
 </script>
 <div class="foot"><span>م/ إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
 <div id="sheet" class="sheet"></div>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=15",{updateViaCache:"none"});});}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=16",{updateViaCache:"none"});});}</script>
 </body>
 </html>
