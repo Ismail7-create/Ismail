@@ -43,8 +43,8 @@ android {
         minSdk 21
         targetSdk 34
         // Keep in step with the version line in assets/index.html (about card).
-        versionCode 11
-        versionName '1.2.8'
+        versionCode 12
+        versionName '1.2.9'
         // The OCR engine ships native code. Phones are ARM; the x86 copies
         // would only bloat the APK.
         ndk {

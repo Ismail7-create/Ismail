@@ -111,8 +111,8 @@
   background:radial-gradient(900px 500px at 50% 30%,#1b1436 0%,#08080f 60%);
 }
 [data-theme="dark"] .splash-logo{
-  background:linear-gradient(135deg,#7c6bff,#4c1fd4);
-  box-shadow:0 18px 50px rgba(109,92,255,.5);
+  background:linear-gradient(135deg,#12A45E 0%,#0B7A45 52%,#052B1B 100%);
+  box-shadow:0 18px 50px rgba(9,120,70,.45),inset 0 1px 0 rgba(255,255,255,.2);
 }
 [data-theme="dark"] .splash-welcome{
   background:none;
@@ -619,9 +619,9 @@ b{font-weight:700}
 @keyframes fadein{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 .splash-logo{
   width:132px;height:132px;border-radius:34px;color:#fff;
-  background:linear-gradient(135deg,#149171,#0A5B43);
+  background:linear-gradient(135deg,#12A45E 0%,#0B7A45 52%,#052B1B 100%);
   display:flex;align-items:center;justify-content:center;
-  box-shadow:0 18px 46px rgba(15,123,90,.32);
+  box-shadow:0 18px 46px rgba(9,90,58,.38),inset 0 1px 0 rgba(255,255,255,.22);
   animation:pop .7s cubic-bezier(.2,.9,.3,1.4) both;
 }
 @keyframes pop{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
@@ -798,3 +798,31 @@ button:disabled{opacity:.45;pointer-events:none;box-shadow:none}
 .upd-ver b{color:var(--green-ink)}
 #update-sheet .wn-ul{margin:0 0 14px}
 #update-sheet .wn-ul li{font-size:13px}
+
+/* ============================================================
+   الإعدادات — أقسام واضحة وصفوف مضبوطة ومسافات متساوية
+   ============================================================ */
+.day-nav .ghost-btn svg{display:block}
+#view-settings{padding-bottom:8px}
+#view-settings .sect{margin:16px 6px 7px;font-size:11px;letter-spacing:.6px;font-weight:800}
+#view-settings .card{margin-bottom:10px;padding:12px 14px;border-radius:var(--r-md)}
+#view-settings .card.compact{padding:12px 14px}
+.set-line{display:flex;align-items:center;gap:10px;min-height:42px}
+.set-line-txt{flex:1;min-width:0}
+.set-line-txt b{display:block;font-size:14px;font-weight:800;color:var(--ink);line-height:1.35}
+.set-line-txt small{display:block;font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.45}
+.rate-field.small{flex:0 0 auto;height:42px;border-radius:12px;padding:0 10px;gap:6px;background:var(--surface-2)}
+.rate-field.small input{width:44px;font-size:17px}
+.rate-field.small span{font-size:11.5px;font-weight:700}
+#view-settings .btn-row.tight{gap:8px;margin-top:10px}
+#view-settings .btn-row.tight button{height:42px;font-size:13px;border-radius:12px;padding:0 10px}
+#view-settings .code-box{margin-top:10px;font-size:11px;padding:10px;border-radius:12px;line-height:1.55}
+#view-settings .hint{margin-top:6px;min-height:0;font-size:12px}
+#view-settings .card.rows{padding:4px 14px 6px}
+#view-settings .srow{min-height:46px;padding:8px 0;font-size:13.5px}
+#view-settings .about{padding:16px 14px 12px}
+#view-settings .about-text{margin-top:0;font-size:12px}
+#view-settings .wabtn{margin-top:10px;padding:11px 14px;font-size:13px}
+#view-settings .aboutlink{margin-top:10px}
+#view-settings .verline{margin:10px 4px 4px}
+#view-settings .endrow{margin:0}
