@@ -397,28 +397,10 @@ function loadVoices(){
 }
 function enVoices(){ const vs = loadVoices(); return vs.length ? vs : VOICES; }
 function vkey(v){ return v.voiceURI || v.name; }
-function fillVoiceSelect(){
-  const sel = $("vsel"); if(!sel) return;
-  const vs = enVoices();
-  const cur = S.voiceURI || "";
-  let h = '<option value="">تلقائي (الأفضل)</option>';
-  for(let i=0;i<vs.length;i++){
-    const k = vkey(vs[i]);
-    h += '<option value="' + esc(k) + '"' + (k === cur ? " selected" : "") + '>' + esc(vs[i].name) + '</option>';
-  }
-  sel.innerHTML = h;
-  const hint = $("vhint");
-  if(hint){
-    hint.textContent = vs.length
-      ? "على فونك " + vs.length + " صوت إنجليزي. لو مفيش صوت ست، نزّل أصوات زيادة من إعدادات تحويل النص لكلام في الفون."
-      : "مفيش أصوات إنجليزية على الفون. نزّلها من إعدادات الفون > تحويل النص لكلام > تثبيت بيانات الصوت.";
-  }
-}
 if(window.speechSynthesis){
   loadVoices();
-  try{ speechSynthesis.onvoiceschanged = function(){ loadVoices(); fillVoiceSelect(); }; }catch(e){}
   setTimeout(loadVoices, 400);
-  setTimeout(function(){ loadVoices(); fillVoiceSelect(); }, 1600);
+  setTimeout(loadVoices, 1600);
 }
 const RX_M = /male|man|david|george|daniel|alex|fred|rishi|arthur|oliver/i;
 const RX_F = /female|woman|samantha|karen|zira|tessa|fiona|susan|victoria/i;
@@ -427,13 +409,9 @@ function voiceMatches(v, g){
   if(g === "m") return RX_M.test(v.name) && !RX_F.test(v.name);
   return RX_F.test(v.name);
 }
-function voicePitch(){
-  return (typeof S.pitch === "number" && S.pitch > 0) ? S.pitch : 1;
-}
 function bestVoice(){
   const vs = enVoices();
   if(!vs.length) return null;
-  if(S.voiceURI){ for(let i=0;i<vs.length;i++){ if(vkey(vs[i]) === S.voiceURI) return vs[i]; } }
   return vs.find(v => /Google|Samsung|Microsoft|Natural/i.test(v.name)) || vs[0];
 }
 let deferredPrompt = null;
@@ -517,7 +495,7 @@ function say(text){
   a.lang = "en-US"; a.rate = Math.max(0.3, 0.85 * rateFactor());
   a.volume = (typeof S.vol === "number") ? S.vol : 1;
   const v = bestVoice(); if(v) a.voice = v;
-  a.pitch = voicePitch();
+  a.pitch = 1;
   speechSynthesis.speak(a);
 }
 function speak(){
@@ -567,15 +545,14 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.6.7";
+const VERSION = "1.6.9";
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
-  {v:"1.6.7", d:"28 ديسمبر 2026", items:[
-    "شلت زرار «ست» و«رجل»",
-    "شريط «نبرة الصوت» في الإعدادات، تظبط بيه الصوت عالي أو واطي زي ما تحب",
-    "قايمة الأصوات فضلت زي ما هي، تختار منها الصوت اللي على فونك"
+  {v:"1.6.9", d:"28 ديسمبر 2026", items:[
+    "شاشة الصوت رجعت زي الأول: مستوى الصوت و«جرّب الصوت» وبس",
+    "شلت قايمة الأصوات وزرار «ست» و«رجل» وشريط النبرة — صوت واحد موحد"
   ]},
   {v:"1.6.5", d:"28 ديسمبر 2026", items:[
     "زرار «ست» و«رجل» بقى بيغيّر الصوت فعلاً — بنبرة مختلفة على طول، ولو فيه صوت ست على فونك بيختاره هو",
@@ -667,10 +644,7 @@ function openSettings(){
 
     '<div class="sect">الصوت</div>' +
     '<div class="srow"><span>مستوى الصوت</span><input id="vol" class="rng" type="range" min="0" max="100" value="' + Math.round((S.vol === undefined ? 1 : S.vol) * 100) + '" oninput="setVol(this.value)"></div>' +
-    '<div class="shint">أندرويد مش بيسمح للصفحة تغيّر صوت الجهاز، فلو الصوت مش بيتغيّر اظبطه من أزرار الصوت في الفون وهو بيتكلم.</div>' +
-    '<div class="srow"><span>الصوت</span><select id="vsel" onchange="setVoice(this.value)"></select></div>' +
-    '<div class="shint" id="vhint"></div>' +
-    '<div class="srow"><span>نبرة الصوت</span><input id="pit" class="rng" type="range" min="80" max="140" value="' + Math.round((S.pitch || 1) * 100) + '" oninput="setPitch(this.value)"></div>' +
+    '<div class="shint">لو الصوت مش بيتغيّر، اظبطه من أزرار الصوت في الفون وهو بيتكلم.</div>' +
     '<div class="srow"><button class="ghost" onclick="testVoice()">جرّب الصوت</button></div>' +
 
     '<div class="sect">التعلم</div>' +
@@ -699,7 +673,6 @@ function openSettings(){
     '<div class="srow"><button class="ghost" onclick="exitApp()">خروج</button></div></div>' +
     '</div>';
   sheet.style.display = "flex";
-  fillVoiceSelect();
   requestAnimationFrame(function(){ sheet.classList.add("show"); });
 }
 function closeSettings(){
@@ -744,8 +717,6 @@ function speakNow(text){
 let volT = null;
 function volTest(){ if(volT) clearTimeout(volT); volT = setTimeout(function(){ speakNow("Hello, this is your English app."); }, 400); }
 function setVol(v){ S.vol = (+v) / 100; saveS(); volTest(); }
-function setVoice(uri){ S.voiceURI = uri || ""; saveS(); fillVoiceSelect(); speakNow("Practice makes perfect."); }
-function setPitch(v){ S.pitch = (+v) / 100; saveS(); volTest(); }
 function testVoice(){ speakNow("Practice makes perfect."); }
 function setPerDay(n){ S.perDay = n; saveS(); if(mode === "w"){ pick(); render(); } openSettings(); }
 function setSizeLive(v){ S.size = +v; saveS(); setSize(+v); }
