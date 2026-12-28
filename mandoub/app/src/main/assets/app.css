@@ -590,3 +590,46 @@ b{font-weight:700}
 .doc-list li{font-size:13px;line-height:1.9;color:var(--ink-soft);margin-bottom:4px}
 .doc code{font-size:12px;background:#EEF2F5;border-radius:6px;padding:0 5px;direction:ltr;display:inline-block}
 .doc .wabtn{max-width:280px;margin-inline:auto}
+
+/* ============================================================
+   لمسة أخيرة: هرمية أزرار واضحة، مسافات متساوية، وظل خفيف
+   — زر أساسي واحد ممتلئ في كل شاشة، والباقي بحدود أو نص
+   ============================================================ */
+:root{
+  --r-sm:12px;--r-md:16px;--r-lg:20px;--r-xl:24px;
+  --shadow-soft:0 1px 2px rgba(16,26,34,.04), 0 8px 24px rgba(16,26,34,.05);
+  --shadow-btn:0 6px 16px rgba(15,123,90,.20);
+}
+button{transition:transform .12s ease, background-color .15s ease, box-shadow .15s ease, opacity .15s ease}
+button:active:not(:disabled){transform:scale(.985)}
+button:disabled{opacity:.45;pointer-events:none;box-shadow:none}
+.primary-btn{height:50px;border-radius:var(--r-md);box-shadow:var(--shadow-btn)}
+.primary-btn.small{height:46px;padding:0 18px;border-radius:var(--r-sm)}
+.primary-btn.big{height:54px;border-radius:var(--r-md)}
+.primary-btn:active{background:var(--green-dark);box-shadow:0 3px 10px rgba(15,123,90,.24)}
+.outline-btn{height:50px;border-radius:var(--r-md);border:1px solid var(--line);box-shadow:none;background:#fff}
+.outline-btn.small{height:42px;border-radius:var(--r-sm)}
+.outline-btn.big{height:54px;border-radius:var(--r-md)}
+.danger-btn{height:50px;border-radius:var(--r-md);border:1px solid #F0C9D0;box-shadow:none}
+.danger-btn.big{height:54px;border-radius:var(--r-md)}
+.btn-row{gap:10px;align-items:stretch}
+.btn-row > button{flex:1;min-width:0}
+.card{border-radius:var(--r-lg);border:1px solid #E9EEF1;box-shadow:var(--shadow-soft)}
+.row{border-radius:var(--r-md);border:1px solid #E9EEF1;box-shadow:var(--shadow-soft);padding:13px 15px}
+.row:active{background:#F7FAFB;transform:scale(.997)}
+.about .wabtn{height:50px;line-height:50px;padding:0 14px;border-radius:var(--r-md);box-shadow:var(--shadow-btn);margin-top:14px}
+.about .wabtn + .wabtn{background:#fff;color:var(--green-dark);border:1px solid #CFE7DC;box-shadow:none}
+.about .wabtn + .wabtn:active{background:var(--green-soft)}
+.aboutlink{margin-top:14px;text-decoration:none;color:var(--green-dark)}
+.aboutlink:active{opacity:.6}
+.srow{padding:11px 0}
+.srow .ghost-btn{height:36px;border-radius:var(--r-sm);border:1px solid var(--line);background:#fff}
+.srow .ghost-btn:active{background:#F1F5F7}
+.srow .ghost-btn.wide{line-height:36px}
+.card.rows{padding:6px 14px 8px}
+.chips .chip{height:44px;border-radius:var(--r-sm);border:1px solid var(--line)}
+.chips .chip:active{transform:scale(.97)}
+.chips .chip.on{border-color:#BFE0D3;box-shadow:0 2px 8px rgba(15,123,90,.10)}
+.ghost-btn{border-radius:var(--r-sm)}
+.sheet{border-radius:var(--r-xl) var(--r-xl) 0 0}
+.sheet-foot.two > button{height:54px}

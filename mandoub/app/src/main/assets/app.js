@@ -5,10 +5,16 @@
   'use strict';
 
   var STORE = 'mandoub.v1';
-  var VERSION = '1.2.3';
-  var BUILD = 6;
+  var VERSION = '1.2.4';
+  var BUILD = 7;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.2.4', d: '28 ديسمبر 2026', items: [
+      'لمسة جمالية على كل الشاشات: زر أساسي واحد ممتلئ في كل شاشة والباقي بحدود رقيقة',
+      'أزرار بنفس الارتفاع في الصف الواحد، وحواف مدورة متسقة، وظل خفيف بدل الحدود التقيلة',
+      'حالة ضغط واضحة لكل زر، وحالة تعطيل باهتة',
+      'مسافات أريح بين الكروت والصفوف، وشاشة أهدى'
+    ]},
     { v: '1.2.3', d: '28 ديسمبر 2026', items: [
       'صفحة «حقوق الملكية والترخيص»: مربع الحقوق، وقسم الاستخدام، وقسم المصادر الخارجية بتراخيصها (Tesseract وtessdata وTesseract4Android وLeptonica وAndroidX)',
       'سياسة الخصوصية بنفس شكل التطبيق التاني: «آخر تحديث» والإصدار، مربع الخلاصة، وأقسام واضحة، وزرار «رجوع للتطبيق»',
@@ -791,25 +797,63 @@
   }
 
   /* ---------------- updates ----------------
-     One small version.json, only when the rep presses «تحقق من التحديثات»
-     (and once, quietly, when the app opens if there is a network). The APK is
-     downloaded inside the app and handed to the phone's installer.
+     One small version.json, read when the rep presses «تحقق» or once, quietly,
+     when the app opens. If there is a newer build the banner on the home
+     screen and the settings button both start a real download inside the app,
+     show the progress, and hand the APK to the phone's installer.
   */
-  var upInfo = null, upBusy = false, upState = 'idle';
+  var upInfo = null, upBusy = false, upState = 'idle', upPct = 0;
 
   function updateBridge() {
     return (NATIVE && typeof NATIVE.checkUpdate === 'function') ? NATIVE : null;
   }
   function updateHint(msg, kind) {
     var h = $('update-hint');
+    if (!h) return;
     h.textContent = msg || '';
     h.className = 'hint ' + (kind || '');
   }
   function setBar(pct) {
     var bar = $('update-bar');
+    if (!bar) return;
     if (pct == null) { bar.hidden = true; return; }
     bar.hidden = false;
-    $('update-bar-fill').style.width = Math.max(0, Math.min(100, pct)) + '%';
+    var fill = $('update-bar-fill');
+    if (fill) fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+  }
+  function bannerText(msg) {
+    var t = $('update-banner-text');
+    if (t) t.textContent = msg;
+  }
+  /* The one button in the settings that always does the next right thing. */
+  function paintUpdate() {
+    var b = $('update-download');
+    if (!b) return;
+    var v = (upInfo && upInfo.version) ? upInfo.version : '';
+    b.hidden = false;
+    b.disabled = false;
+    if (upState === 'downloading') {
+      b.textContent = 'بنزّل… ' + upPct + '%';
+      b.disabled = true;
+    } else if (upState === 'ready') {
+      b.textContent = 'ثبّت النسخة الجديدة';
+    } else if (upState === 'permission') {
+      b.textContent = 'اسمح بالتثبيت وكمّل';
+    } else if (upState === 'failed') {
+      b.textContent = 'جرّب تاني';
+    } else if (upInfo && upInfo.newer) {
+      b.textContent = 'نزّل النسخة ' + v;
+    } else {
+      b.hidden = true;
+    }
+  }
+  function updateAction() {
+    if (!updateBridge()) { updateHint('التحديث بيتحقق منه جوه التطبيق بس', 'bad'); return; }
+    if (upState === 'ready' || upState === 'permission') {
+      try { NATIVE.installUpdate(); } catch (e) { updateHint('مش قادر أفتح شاشة التثبيت', 'bad'); }
+      return;
+    }
+    startUpdate();
   }
   function checkUpdate(manual) {
     if (!updateBridge()) { if (manual) updateHint('التحديث بيتحقق منه جوه التطبيق بس', 'bad'); return; }
@@ -823,50 +867,73 @@
     var b = $('update-banner');
     if (!b) return;
     if (!upInfo || !upInfo.newer) { b.hidden = true; return; }
-    $('update-banner-text').textContent = 'فيه نسخة جديدة ' + (upInfo.version || '');
     b.hidden = false;
+    bannerText('فيه نسخة جديدة ' + (upInfo.version || '') + ' — دوس تنزّلها');
   }
   function startUpdate() {
-    if (!upInfo || !upInfo.apk) { updateHint('مفيش لينك تحديث لسه. جرّب تاني بعد شوية.', 'bad'); return; }
     if (!updateBridge()) return;
+    if (!upInfo || !upInfo.apk) { updateHint('مفيش لينك تحديث. جرّب «تحقق» تاني.', 'bad'); return; }
+    if (upState === 'downloading') return;
     upState = 'downloading';
+    upPct = 0;
     setBar(0);
-    updateHint('بنزّل النسخة الجديدة…');
-    $('update-install').hidden = true;
+    updateHint('بنزّل النسخة ' + (upInfo.version || '') + '…');
+    bannerText('بنزّل النسخة… 0%');
+    paintUpdate();
     try { NATIVE.startUpdate(upInfo.apk, upInfo.version || ''); }
-    catch (e) { upState = 'failed'; updateHint('مش عرفت أبدأ التنزيل', 'bad'); }
+    catch (e) {
+      upState = 'failed';
+      updateHint('مش عرفت أبدأ التنزيل. جرّب تاني.', 'bad');
+      paintUpdate();
+    }
   }
   window.MandoubUpdate = {
     onCheck: function (res) {
       upBusy = false;
-      if (!res || !res.ok) { updateHint('مفيش نت دلوقتي. جرّب تاني وانت متصل.', 'bad'); return; }
+      if (!res || !res.ok) {
+        if (upState === 'downloading') return;
+        updateHint('مفيش نت دلوقتي. جرّب تاني وانت متصل.', 'bad');
+        return;
+      }
       upInfo = res;
       if (res.newer) {
+        upState = 'idle';
         updateHint('فيه نسخة جديدة ' + (res.version || '') + ' — نزّلها من هنا.', 'ok');
         showUpdateBanner();
       } else {
+        upState = 'idle';
         updateHint('انت على آخر إصدار (' + VERSION + ')', 'ok');
+        var b = $('update-banner');
+        if (b) b.hidden = true;
       }
+      paintUpdate();
     },
     onProgress: function (pct) {
       upState = 'downloading';
+      upPct = pct;
       setBar(pct);
       updateHint('بنزّل… ' + pct + '%');
+      bannerText('بنزّل النسخة… ' + pct + '%');
+      paintUpdate();
     },
     onReady: function () {
       upState = 'ready';
       setBar(100);
-      updateHint('النسخة نزلت — افتح التثبيت', 'ok');
-      $('update-install').hidden = false;
+      updateHint('النسخة نزلت — دوس «ثبّت النسخة الجديدة».', 'ok');
+      bannerText('النسخة نزلت — كمّل التثبيت');
+      paintUpdate();
     },
     onNeedPermission: function () {
-      updateHint('اسمح للتطبيق بتثبيت التطبيقات، وبعدها اضغط «ثبّت النسخة الجديدة».', 'bad');
-      $('update-install').hidden = false;
+      upState = 'permission';
+      updateHint('التثبيت محتاج إذن: من الإعدادات اللي هتفتح، اسمح للمندوب بتثبيت التطبيقات وارجع.', 'bad');
+      paintUpdate();
     },
     onFailed: function (msg) {
       upState = 'failed';
       setBar(null);
       updateHint(msg || 'التنزيل وقف. جرّب تاني.', 'bad');
+      bannerText('التنزيل وقف — دوس جرّب تاني');
+      paintUpdate();
     }
   };
 
@@ -1020,14 +1087,11 @@
     on('privacy-close', 'click', function () { closeSheet('privacy-sheet'); });
     on('privacy-ok', 'click', function () { closeSheet('privacy-sheet'); });
     on('check-update', 'click', function () { checkUpdate(true); });
-    on('update-install', 'click', function () {
-      if (updateBridge() && typeof NATIVE.installUpdate === 'function') {
-        try { NATIVE.installUpdate(); } catch (e) {}
-      }
-    });
+    on('update-download', 'click', updateAction);
     on('update-banner', 'click', function () {
       go('settings');
-      checkUpdate(true);
+      if (upState === 'idle' && upInfo && upInfo.newer) startUpdate();
+      else updateAction();
     });
     on('splash', 'click', hideSplash);
     on('make-backup', 'click', makeBackup);
