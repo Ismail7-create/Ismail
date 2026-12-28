@@ -97,7 +97,11 @@ SEED = """(function(){
   };
   var DATA = %s;
   try { localStorage.setItem('mandoub.v1', JSON.stringify(DATA)); } catch(e){}
-  var shot = new URLSearchParams(location.search).get('shot') || 'home';
+  var qs = new URLSearchParams(location.search);
+  var shot = qs.get('shot') || 'home';
+  /* the shot URL can pick the theme: ?theme=dark */
+  var qtheme = qs.get('theme');
+  try { if (qtheme === 'dark' || qtheme === 'light') localStorage.setItem('mandoub.theme', qtheme); } catch(e){}
   function press(sel, keys){ keys.forEach(function(k){
       var b = document.querySelector(sel + ' [data-k="' + k + '"]'); if (b) b.click(); }); }
   function run(){

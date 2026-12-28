@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.pm.PackageInfo;
 import android.provider.Settings;
 import android.content.pm.ResolveInfo;
@@ -381,6 +382,35 @@ public class MainActivity extends Activity {
         }
 
         /** Is there a newer build? Answers in window.MandoubUpdate.onCheck(json). */
+        /** The phone's own light/dark setting, so the first run follows it. */
+        @JavascriptInterface
+        public String systemTheme() {
+            int mode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+            return mode == Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
+        }
+
+        /** Keep the status and navigation bars in step with the page. */
+        @JavascriptInterface
+        public void setTheme(final String mode) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    boolean dark = "dark".equals(mode);
+                    String bg = dark ? "#0E1519" : BG;
+                    Window win = getWindow();
+                    win.setStatusBarColor(Color.parseColor(bg));
+                    win.setNavigationBarColor(Color.parseColor(dark ? "#0E1519" : BAR));
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        int flags = win.getDecorView().getSystemUiVisibility();
+                        if (dark) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                        else flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                        win.getDecorView().setSystemUiVisibility(flags);
+                    }
+                    if (web != null) web.setBackgroundColor(Color.parseColor(bg));
+                }
+            });
+        }
+
         @JavascriptInterface
         public void checkUpdate() {
             netThread.execute(new Runnable() {
