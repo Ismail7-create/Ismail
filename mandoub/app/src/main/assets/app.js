@@ -5,10 +5,15 @@
   'use strict';
 
   var STORE = 'mandoub.v1';
-  var VERSION = '1.2.4';
-  var BUILD = 7;
+  var VERSION = '1.2.5';
+  var BUILD = 8;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.2.5', d: '29 ديسمبر 2026', items: [
+      'مربع تحديث على الشاشة الرئيسية: رقم الإصدار الجديد وقائمة الإضافات وزرار «تحديث» وزرار «إلغاء» — بيظهر لوحده أول ما يفتح التطبيق لو فيه نسخة أحدث',
+      'زرار التنزيل بيسحب ملف النسخة من GitHub Releases لوحده جوه التطبيق، بشريط تقدّم وبعدها تثبيت',
+      'إصلاح: سطر «فيه نسخة جديدة» بقى تحته زرار تنزيل حقيقي'
+    ]},
     { v: '1.2.4', d: '28 ديسمبر 2026', items: [
       'لمسة جمالية على كل الشاشات: زر أساسي واحد ممتلئ في كل شاشة والباقي بحدود رقيقة',
       'أزرار بنفس الارتفاع في الصف الواحد، وحواف مدورة متسقة، وظل خفيف بدل الحدود التقيلة',
@@ -393,7 +398,7 @@
   function closeSheet(id) { $(id).hidden = true; document.body.style.overflow = ''; }
   function anySheetOpen() {
     return ['order-sheet', 'expense-sheet', 'restore-sheet', 'confirm-sheet', 'photo-sheet',
-      'ocr-sheet', 'wn-sheet', 'privacy-sheet', 'license-sheet'].some(function (id) { return !$(id).hidden; });
+      'ocr-sheet', 'wn-sheet', 'privacy-sheet', 'license-sheet', 'update-sheet'].some(function (id) { return !$(id).hidden; });
   }
 
   /* ---------------- order sheet ---------------- */
@@ -803,6 +808,8 @@
      show the progress, and hand the APK to the phone's installer.
   */
   var upInfo = null, upBusy = false, upState = 'idle', upPct = 0;
+  /* shown once per launch: «إلغاء» closes it now, and it is back next time */
+  var updSeen = false;
 
   function updateBridge() {
     return (NATIVE && typeof NATIVE.checkUpdate === 'function') ? NATIVE : null;
@@ -863,6 +870,27 @@
     try { NATIVE.checkUpdate(); }
     catch (e) { upBusy = false; if (manual) updateHint('مش عرفت أتأكد من التحديث', 'bad'); }
   }
+  function showUpdateDialog() {
+    if (!upInfo || !upInfo.newer) return;
+    var v = $('upd-version');
+    if (v) v.textContent = upInfo.version || '';
+    var box = $('upd-items');
+    if (box) {
+      var items = (upInfo.items && upInfo.items.length) ? upInfo.items : null;
+      if (!items && upInfo.notes) items = [upInfo.notes];
+      box.innerHTML = (items || []).map(function (t) {
+        return '<li>' + esc(t) + '</li>';
+      }).join('');
+    }
+    var hint = $('upd-hint');
+    if (hint) { hint.textContent = ''; hint.className = 'hint'; }
+    var bar = $('upd-bar');
+    if (bar) bar.hidden = true;
+    var go = $('upd-go');
+    if (go) { go.textContent = 'تحديث'; go.disabled = false; }
+    openSheet('update-sheet');
+  }
+
   function showUpdateBanner() {
     var b = $('update-banner');
     if (!b) return;
@@ -900,6 +928,7 @@
         upState = 'idle';
         updateHint('فيه نسخة جديدة ' + (res.version || '') + ' — نزّلها من هنا.', 'ok');
         showUpdateBanner();
+        if (!updSeen) { updSeen = true; showUpdateDialog(); }
       } else {
         upState = 'idle';
         updateHint('انت على آخر إصدار (' + VERSION + ')', 'ok');
@@ -914,6 +943,11 @@
       setBar(pct);
       updateHint('بنزّل… ' + pct + '%');
       bannerText('بنزّل النسخة… ' + pct + '%');
+      var bar = $('upd-bar'), fill = $('upd-bar-fill'), hint = $('upd-hint'), go = $('upd-go');
+      if (bar) bar.hidden = false;
+      if (fill) fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+      if (hint) { hint.textContent = 'بنزّل النسخة… ' + pct + '%'; hint.className = 'hint'; }
+      if (go) { go.textContent = 'بنزّل…'; go.disabled = true; }
       paintUpdate();
     },
     onReady: function () {
@@ -921,11 +955,19 @@
       setBar(100);
       updateHint('النسخة نزلت — دوس «ثبّت النسخة الجديدة».', 'ok');
       bannerText('النسخة نزلت — كمّل التثبيت');
+      var hint = $('upd-hint'), go = $('upd-go'), bar = $('upd-bar'), fill = $('upd-bar-fill');
+      if (bar) bar.hidden = false;
+      if (fill) fill.style.width = '100%';
+      if (hint) { hint.textContent = 'النسخة نزلت — دوس «تثبيت».'; hint.className = 'hint ok'; }
+      if (go) { go.textContent = 'تثبيت'; go.disabled = false; }
       paintUpdate();
     },
     onNeedPermission: function () {
       upState = 'permission';
       updateHint('التثبيت محتاج إذن: من الإعدادات اللي هتفتح، اسمح للمندوب بتثبيت التطبيقات وارجع.', 'bad');
+      var hint = $('upd-hint'), go = $('upd-go');
+      if (hint) { hint.textContent = 'اسمح للمندوب بتثبيت التطبيقات من الإعدادات، وارجع للتطبيق وكمّل.'; hint.className = 'hint bad'; }
+      if (go) { go.textContent = 'كمّل التثبيت'; go.disabled = false; }
       paintUpdate();
     },
     onFailed: function (msg) {
@@ -933,6 +975,10 @@
       setBar(null);
       updateHint(msg || 'التنزيل وقف. جرّب تاني.', 'bad');
       bannerText('التنزيل وقف — دوس جرّب تاني');
+      var hint = $('upd-hint'), go = $('upd-go'), bar = $('upd-bar');
+      if (bar) bar.hidden = true;
+      if (hint) { hint.textContent = msg || 'التنزيل وقف. جرّب تاني.'; hint.className = 'hint bad'; }
+      if (go) { go.textContent = 'جرّب تاني'; go.disabled = false; }
       paintUpdate();
     }
   };
@@ -1088,6 +1134,8 @@
     on('privacy-ok', 'click', function () { closeSheet('privacy-sheet'); });
     on('check-update', 'click', function () { checkUpdate(true); });
     on('update-download', 'click', updateAction);
+    on('upd-go', 'click', updateAction);
+    on('upd-cancel', 'click', function () { closeSheet('update-sheet'); });
     on('update-banner', 'click', function () {
       go('settings');
       if (upState === 'idle' && upInfo && upInfo.newer) startUpdate();
@@ -1124,7 +1172,7 @@
 
     // backdrop taps
     ['order-sheet', 'expense-sheet', 'restore-sheet', 'confirm-sheet', 'photo-sheet',
-      'ocr-sheet', 'wn-sheet', 'privacy-sheet', 'license-sheet'].forEach(function (id) {
+      'ocr-sheet', 'wn-sheet', 'privacy-sheet', 'license-sheet', 'update-sheet'].forEach(function (id) {
       var bd = $(id);
       if (!bd) return;
       bd.addEventListener('click', function (e) {
@@ -1142,6 +1190,7 @@
     if (!$('wn-sheet').hidden) { closeSheet('wn-sheet'); return true; }
     if (!$('privacy-sheet').hidden) { closeSheet('privacy-sheet'); return true; }
     if (!$('license-sheet').hidden) { closeSheet('license-sheet'); return true; }
+    if (!$('update-sheet').hidden) { closeSheet('update-sheet'); return true; }
     if (!$('confirm-sheet').hidden) { closeSheet('confirm-sheet'); return true; }
     if (!$('order-sheet').hidden) { closeOrderSheet(); return true; }
     if (!$('expense-sheet').hidden) { closeSheet('expense-sheet'); return true; }

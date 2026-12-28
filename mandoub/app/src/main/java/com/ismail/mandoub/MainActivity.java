@@ -397,7 +397,9 @@ public class MainActivity extends Activity {
                         } catch (Exception ignored) {
                         }
                         int build = remote.optInt("build", remote.optInt("versionCode", 0));
+                        org.json.JSONArray items = remote.optJSONArray("items");
                         json = new JSONObject()
+                                .put("items", items == null ? new org.json.JSONArray() : items)
                                 .put("ok", true)
                                 .put("version", remote.optString("version", ""))
                                 .put("build", build)

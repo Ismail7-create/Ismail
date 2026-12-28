@@ -149,6 +149,14 @@ SEED = """(function(){
       }, 90);
     } else if (shot === 'settings') {
       document.querySelector('[data-go="settings"]').click();
+    } else if (shot === 'update') {
+      setTimeout(function(){
+        window.MandoubUpdate.onCheck({ok:true,newer:true,version:'1.2.6',
+          items:['مربع تحديث بيظهر لوحده أول ما تفتح التطبيق لو فيه نسخة أحدث',
+                 'زرار تنزيل حقيقي جوه التطبيق بشريط تقدّم وبعدها تثبيت',
+                 'إصلاح سطر "فيه نسخة جديدة" بقى تحته زرار تنزيل'],
+          apk:'https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.2.6/Mandoub-1.2.6.apk'});
+      }, 200);
     } else if (shot === 'backup') {
       document.querySelector('[data-go="settings"]').click();
       setTimeout(function(){ document.getElementById('make-backup').click(); }, 100);

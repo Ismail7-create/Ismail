@@ -522,7 +522,7 @@ b{font-weight:700}
 .update-banner-text{flex:1;font-size:13.5px;font-weight:800}
 .update-banner-go{
   font-size:12.5px;font-weight:800;background:#fff;color:var(--green-dark);
-  padding:6px 12px;border-radius:10px;
+  padding:6px 12px;border-radius:10px;white-space:nowrap;flex:0 0 auto;
 }
 
 /* ---------- شريط نزول التحديث ---------- */
@@ -633,3 +633,9 @@ button:disabled{opacity:.45;pointer-events:none;box-shadow:none}
 .ghost-btn{border-radius:var(--r-sm)}
 .sheet{border-radius:var(--r-xl) var(--r-xl) 0 0}
 .sheet-foot.two > button{height:54px}
+
+/* ---------- مربع التحديث ---------- */
+.upd-ver{font-size:15px;font-weight:800;color:var(--ink);text-align:center;margin:2px 0 12px}
+.upd-ver b{color:var(--green-dark)}
+#update-sheet .wn-ul{margin:0 0 14px}
+#update-sheet .wn-ul li{font-size:13px}

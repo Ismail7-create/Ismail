@@ -190,7 +190,7 @@
     <button type="button" class="aboutlink" id="license-open">حقوق الملكية والترخيص</button>
     <div class="cright">© ٢٠٢٦ إسماعيل أحمد — كل الحقوق محفوظة</div>
   </div>
-  <div class="verline">الإصدار <b id="about-version">1.2.4</b></div>
+  <div class="verline">الإصدار <b id="about-version">1.2.5</b></div>
 
   <div class="endrow">
     <button class="danger-btn" id="wipe-open">مسح كل البيانات</button>
@@ -208,7 +208,7 @@
     <div class="sheet-body">
       <div class="doc">
         <div class="doc-h1">سياسة الخصوصية</div>
-        <div class="doc-sub">تطبيق المندوب · آخر تحديث: ٢٨ ديسمبر ٢٠٢٦ · الإصدار <span id="privacy-ver">١.٢.٤</span></div>
+        <div class="doc-sub">تطبيق المندوب · آخر تحديث: ٢٨ ديسمبر ٢٠٢٦ · الإصدار <span id="privacy-ver">١.٢.٥</span></div>
 
         <div class="doc-box">الخلاصة: التطبيق ده معمول لك انت وحدك. مفيش حساب بتعمله، مفيش إعلانات، مفيش أدوات تحليلات، ومفيش أي حاجة عنك بتتبعت لحد. كل اللي بتعمله في التطبيق بيتخزن على فونك.</div>
 
@@ -288,6 +288,27 @@
     </div>
     <div class="sheet-foot">
       <button class="outline-btn big" id="license-ok">رجوع للتطبيق</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ مربع التحديث ============ -->
+<div class="sheet-backdrop" id="update-sheet" hidden>
+  <div class="sheet short" role="dialog" aria-modal="true" aria-labelledby="upd-title">
+    <div class="sheet-head">
+      <span></span>
+      <h3 id="upd-title">تحديث جديد</h3>
+      <span></span>
+    </div>
+    <div class="sheet-body">
+      <div class="upd-ver">الإصدار الجديد <b id="upd-version">—</b></div>
+      <ul class="wn-ul" id="upd-items"></ul>
+      <div class="update-bar" id="upd-bar" hidden><i id="upd-bar-fill"></i></div>
+      <div class="hint" id="upd-hint"></div>
+    </div>
+    <div class="sheet-foot two">
+      <button class="outline-btn big" id="upd-cancel">إلغاء</button>
+      <button class="primary-btn big" id="upd-go">تحديث</button>
     </div>
   </div>
 </div>

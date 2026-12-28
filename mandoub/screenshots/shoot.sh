@@ -15,7 +15,7 @@ mkdir -p "$SHOTS"
 sleep 1
 trap 'kill "$(cat /tmp/mandoub-shots-server.pid)" 2>/dev/null || true' EXIT
 
-for shot in splash home add add-photo ocr edit-photo month expenses expense-add settings whatsnew privacy; do
+for shot in splash home add add-photo ocr edit-photo month expenses expense-add settings whatsnew privacy update; do
   google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars \
     --force-device-scale-factor=2 --window-size=412,915 --virtual-time-budget=5000 \
     --screenshot="$SHOTS/$shot.png" "http://127.0.0.1:$PORT/index.html?shot=$shot" >/dev/null 2>&1
