@@ -1,4 +1,4 @@
-const CACHE = "eng-v30-1";
+const CACHE = "eng-v31-1";
 const DICTCACHE = "eng-dict-v1";
 const META = "eng-meta-v1";
 const FILES = ["./english.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
@@ -54,8 +54,9 @@ function periodicCheck(){
     .then(function(j){
       if(!j || !j.version) return;
       return metaGet("./eng-runver").then(function(run){
-        if(run && run !== j.version){
-          return notify("تحديث جديد في English Daily", (j.notes || "نسخة جديدة جاهزة") + " — الإصدار " + j.version, "eng-update");
+        var rb = +run || 0, jb = (typeof j.build === "number") ? j.build : 0;
+        if(rb && jb && rb !== jb){
+          return notify("تحديث جديد في English Daily", (j.notes || "نسخة جديدة جاهزة"), "eng-update");
         }
         return metaGet("./eng-lastremind").then(function(last){
           var t = +last || 0;

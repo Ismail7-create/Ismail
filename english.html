@@ -377,11 +377,12 @@ function renderTr(){
   head("", (bigDict ? bigDict.length : BANK.length) + " كلمة", "القاموس — اكتب عربي أو إنجليزي", 100);
   let html = "";
   if(dictState !== "ready"){
-    const btn = dictState === "loading" ? '<button class="pri" disabled>بنزّل... استنى شوية</button>'
-      : '<button class="pri" onclick="dictLoad()">نزّل القاموس الكامل</button>';
-    const note = dictState === "error" ? '<div class="ex">مش قادر أنزّله. اتأكد من النت وجرّب تاني.</div>'
-      : '<div class="ex">114 ألف كلمة إنجليزي–عربي. بينزّل مرة واحدة (حوالي 4 ميجا) وبعدها شغال من غير نت.</div>';
-    html += '<div class="card"><div class="picwrap"><div class="pic">📖</div></div><div class="word" style="font-size:22px">القاموس الكامل</div>' + note + '</div><div class="row">' + btn + '</div>';
+    if(dictState === "idle"){ setTimeout(dictLoad, 60); }
+    const note = dictState === "error"
+      ? '<div class="ex">مش قادر أنزّله. محتاج نت مرة واحدة بس، وبعدها يشتغل أوفلاين للأبد.</div>'
+      : '<div class="ex">بنزّل القاموس (114 ألف كلمة) أول مرة بس — حوالي 4 ميجا. بعدها يفضل شغال من غير نت.</div>';
+    const btn = dictState === "error" ? '<div class="row"><button class="pri" onclick="dictLoad()">جرّب تاني</button></div>' : '';
+    html += '<div class="card"><div class="picwrap"><div class="pic">📖</div></div><div class="word" style="font-size:22px">القاموس الكامل</div>' + note + '</div>' + btn;
   }
   html += '<input id="trq" class="trq" dir="auto" placeholder="اكتب كلمة عربي أو إنجليزي..." value="' + esc(trQ) + '" oninput="trSearch(this.value)">' +
     '<div id="trres" style="width:100%;max-width:470px;margin-top:6px"></div>';
@@ -744,49 +745,18 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.4.0";
+const VERSION = "1.0.0";
+const BUILD = 8;
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
-  {v:"1.4.0", d:"28 ديسمبر 2026", items:[
-    "لما يبقى فيه تحديث، بيجيلك بوب أب أول ما تفتح التطبيق — فيه الجديد ورقم الإصدار وزرار «حدّث دلوقتي»",
+  {v:"1.0.0", b:8, d:"28 ديسمبر 2026", items:[
+    "القاموس الكامل بينزّل لوحده أول مرة تفتح «ترجمة»، وبعدها أوفلاين للأبد",
+    "شاشة التحديث بقت بشاشة كاملة، وفي آخرها «تحديث» و«إلغاء»",
+    "إشعارات: تذكير بالتعلم، وخبر لما ينزل تحديث",
     "أول ما تفتح التطبيق بيسألك على إذن الإشعارات والمايك مرة واحدة",
-    "إشعارات: بيفكّرك تدخل تتعلم، وبيقولك لما ينزل تحديث — من غير ما تفتح التطبيق"
-  ]},
-  {v:"1.3.0", d:"28 ديسمبر 2026", items:[
-    "ألوان الأزرار اتوحّدت — كلها لون واحد، والزرار اللي بيكمّل هو الوحيد الملون",
-    "تاب «ترجمة» بقى بحث بس: تكتب الكلمة يظهر معناها على طول، من غير قوايم جاهزة"
-  ]},
-  {v:"1.2.0", d:"28 ديسمبر 2026", items:[
-    "القاموس الكامل: 114 ألف كلمة إنجليزي–عربي، تنزّله مرة واحدة ويشتغل بعدها أوفلاين",
-    "تبحث عربي أو إنجليزي وتلاقي المعنى وتسمع النطق",
-    "مصادر البيانات مكتوبة في «حول»"
-  ]},
-  {v:"1.1.0", d:"28 ديسمبر 2026", items:[
-    "تاب «اختبار»: 10 أسئلة من الكلمات، وتشوف نتيجتك في الآخر",
-    "تاب «ترجمة»: القاموس كامل — تكتب عربي أو إنجليزي وتلاقي المعنى، وتسمع النطق",
-    "كل ده في تطبيق واحد من غير نت"
-  ]},
-  {v:"1.0.0", d:"28 ديسمبر 2026", items:[
-    "الإصدار الأول",
-    "1166 كلمة و50 جملة من كلام الشغل والحياة، وصوت لكل كلمة وجملة",
-    "اختبر نطقك بالمايك، وراجع اللي اتعلمته",
-    "بيشتغل أوفلاين وبيتثبت على الشاشة زي أي تطبيق"
-  ]},
-  {v:"1.6.5", d:"28 ديسمبر 2026", items:[
-    "زرار «ست» و«رجل» بقى بيغيّر الصوت فعلاً — بنبرة مختلفة على طول، ولو فيه صوت ست على فونك بيختاره هو",
-    "زرار «ست» بينطق على طول عشان تسمع الفرق"
-  ]},
-  {v:"1.6.4", d:"28 ديسمبر 2026", items:[
-    "اختار الصوت بنفسك من كل الأصوات الإنجليزية اللي على فونك",
-    "زرار «جرّب الصوت» بقى بينطق على طول، ومش بيقطع الكلام",
-    "بيّنت تحت مستوى الصوت إن صوت الجهاز بيتظبط من أزرار الفون"
-  ]},
-  {v:"1.6.3", d:"28 ديسمبر 2026", items:[
-    "شاشة الإعدادات اتنظمت من جديد: مسافات أهدى، وأقسام واضحة",
-    "رقم الإصدار بقى تحت خالص، قبل زرار «صفّر التقدم»",
-    "كارت «حول» بقى أصغر وأرتب"
+    "تاب «اختبار» وتاب «ترجمة» بالقواميس الكامل"
   ]}
 ];
 function esc2(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -831,7 +801,7 @@ function toast(msg){
 }
 function checkUpdate(silent){
   fetch("./version.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
-    if(j && j.version && j.version !== VERSION){ upInfo = j; showUpBar(j); if(!silent) toast("فيه نسخة جديدة " + j.version); }
+    if(j && isNewer(j)){ upInfo = j; showUpdatePopup(j); if(!silent) toast("فيه نسخة جديدة"); }
     else if(!silent){ toast("انت على آخر إصدار (" + VERSION + ")"); }
   }).catch(function(){ if(!silent){ toast("مش قادر أوصل للنت. جرّب وانت متصل."); } });
 }
@@ -1045,7 +1015,6 @@ document.addEventListener("click", function(e){ var b = $("spd"); if(!b || !b.cl
 applyBright();
 pick(); render();
 setTimeout(hideSplash, 2400);
-setTimeout(function(){ checkUpdate(true); }, 3200);
 setTimeout(startupUpdateCheck, 3600);
 setTimeout(maybeShowInstall, 4200);
 setTimeout(maybeIntro, 2600);
@@ -1058,36 +1027,43 @@ setTimeout(checkWhatsNew, 3000);
 /* ---------- update popup, permissions, notifications ---------- */
 const META_CACHE = "eng-meta-v1";
 function metaPut(k, v){ if(!window.caches) return; caches.open(META_CACHE).then(function(c){ c.put(k, new Response(String(v))); }).catch(function(){}); }
-metaPut("./eng-runver", VERSION);
+metaPut("./eng-runver", BUILD);
 
+function isNewer(j){
+  if(!j) return false;
+  if(typeof j.build === "number") return j.build !== BUILD;
+  return !!j.version && j.version !== VERSION;
+}
 function startupUpdateCheck(){
   fetch("./version.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
-    if(!j || !j.version || j.version === VERSION) return;
-    showUpdatePopup(j);
+    if(isNewer(j)) showUpdatePopup(j);
   }).catch(function(){});
 }
 function showUpdatePopup(j){
   var el = document.getElementById("uppop");
-  if(!el){ el = document.createElement("div"); el.id = "uppop"; el.className = "sheet"; document.body.appendChild(el); }
+  if(!el){ el = document.createElement("div"); el.id = "uppop"; el.className = "intro"; document.body.appendChild(el); }
   var feats = "";
   var ch = null;
   try{ ch = CHANGELOG.filter(function(c){ return c.v === j.version; })[0]; }catch(e){}
-  if(ch && ch.items){ ch.items.forEach(function(it){ feats += "<li>" + esc2(it) + "</li>"; }); }
-  el.innerHTML = '<div class="sheetbox">' +
-    '<div class="sheettop"><b>تحديث جديد 🎉</b><button class="xbtn" onclick="closeUpPop()">✕</button></div>' +
-    '<div class="shint">وصلت نسخة جديدة. دي الحاجات اللي اتضافت:</div>' +
-    (feats ? '<ul class="wnul">' + feats + '</ul>' : '<div class="shint">' + esc2(j.notes || "تحسينات وتحديثات") + '</div>') +
-    '<div class="verline" style="margin-top:14px">الإصدار ' + esc2(j.version) + '</div>' +
-    '<div class="row"><button class="pri" onclick="doUpdate()">حدّث دلوقتي</button></div>' +
-    '<div class="row"><button onclick="closeUpPop()">بعدين</button></div>' +
+  if(ch && ch.items){
+    ch.items.forEach(function(it){ feats += '<div class="if"><span class="ifi">✅</span><div class="ift"><b>' + esc2(it) + '</b></div></div>'; });
+  } else {
+    feats = '<div class="if"><span class="ifi">✅</span><div class="ift"><b>' + esc2(j.notes || "تحسينات وتحديثات") + '</b></div></div>';
+  }
+  el.innerHTML = '<div class="introbox">' +
+    '<div class="introico">🎉</div>' +
+    '<h2>تحديث جديد</h2>' +
+    '<p class="introsub">وصلت نسخة جديدة من التطبيق. دي الحاجات اللي اتضافت:</p>' +
+    '<div class="iflist">' + feats + '</div>' +
+    '<div class="introver">الإصدار ' + esc2(VERSION) + '</div>' +
+    '<button class="pri introbtn" onclick="doUpdate()">تحديث</button>' +
+    '<div class="row" style="max-width:none;margin-top:10px"><button onclick="closeUpPop()">إلغاء</button></div>' +
     '</div>';
-  el.style.display = "flex";
-  requestAnimationFrame(function(){ el.classList.add("show"); });
+  el.classList.add("show");
 }
 function closeUpPop(){
   var el = document.getElementById("uppop"); if(!el) return;
   el.classList.remove("show");
-  setTimeout(function(){ el.style.display = "none"; }, 220);
 }
 
 /* permissions asked once, on first run */
