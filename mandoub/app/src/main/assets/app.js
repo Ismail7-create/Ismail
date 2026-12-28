@@ -5,10 +5,17 @@
   'use strict';
 
   var STORE = 'mandoub.v1';
-  var VERSION = '1.2.7';
-  var BUILD = 10;
+  var VERSION = '1.2.8';
+  var BUILD = 11;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.2.8', d: '29 ديسمبر 2026', items: [
+      'الهيدر اتظبط: «المندوب» على اليمين، والتاريخ بين سهمي التنقل في النص، وزرار الوضع الداكن/الفاتح على الشمال في مكانه',
+      'الدفع المقسّم: الأوردر ينفع يبقى جزء كاش وجزء على ماكينة فوري — تحط المبلغين والمجموع لازم يساوي قيمة الأوردر، والحسابات والإحصائيات بتحسب الجزئين',
+      'القايمة بتبيّن إن الأوردر مقسّم (كاش + فوري) وتحت كل أوردر الجزئين بالتفصيل',
+      'سياسة الخصوصية: في آخر الصفحة جزء «لو عندك سؤال» وزر واتساب للدعم',
+      'الاسم في التطبيق كله بقى «م/ إسماعيل أحمد» (عن التطبيق، حقوق الملكية والترخيص، الدعم)'
+    ]},
     { v: '1.2.7', d: '29 ديسمبر 2026', items: [
       'إصلاح شاشة البداية: كلمة «مرحبا» كانت بتطلع شريط بنفسجي ممتلئ والكلام مش باين — بقت نص عادي بلون واضح (أبيض في الداكن، أخضر في الفاتح)',
       'التاريخ بقى بين سهمي التنقل في أعلى الشاشة، وشيلنا التكرار من الهيدر — ودوس على التاريخ ترجع للنهاردة'
@@ -228,13 +235,28 @@
       phone: String(o.phone || '').slice(0, 20),
       customer: String(o.customer || '').slice(0, 80),
       amount: Math.max(0, num(o.amount, 0)),
-      pay: o.pay === 'fawry' ? 'fawry' : 'cash',
+      pay: (o.pay === 'fawry' || o.pay === 'split') ? o.pay : 'cash',
+      cash: 0,
+      fawry: 0,
       delivered: o.delivered !== false,
       note: String(o.note || '').slice(0, 200),
       photo: photoName(o.photo),
+      cash: splitParts(o).cash,
+      fawry: splitParts(o).fawry,
       ts: num(o.ts, Date.now())
     };
   }
+
+  /* عميل بيدفع جزء كاش وجزء على ماكينة فوري: الاتنين لازم يساووا قيمة
+     الأوردر. الأوردرات القديمة (كاش أو فوري بالكامل) بتتظبط لوحدها هنا. */
+  function splitParts(o) {
+    var amount = Math.max(0, num(o.amount, 0));
+    if (o.pay === 'fawry') return { cash: 0, fawry: amount };
+    if (o.pay !== 'split') return { cash: amount, fawry: 0 };
+    var cash = Math.max(0, Math.min(amount, num(o.cash, 0)));
+    return { cash: round2(cash), fawry: round2(amount - cash) };
+  }
+
   function cleanExpense(x) {
     if (!x || typeof x !== 'object') return null;
     return {
@@ -254,7 +276,8 @@
     os.forEach(function (o) {
       if (o.delivered) {
         collected += o.amount; delivered++;
-        if (o.pay === 'fawry') fawry += o.amount; else cash += o.amount;
+        cash += num(o.cash, o.pay === 'fawry' ? 0 : o.amount);
+        fawry += num(o.fawry, o.pay === 'fawry' ? o.amount : 0);
       }
     });
     var exp = S.expenses.filter(function (x) { return x.date === key; })
@@ -335,9 +358,14 @@
     }
     var sorted = st.orders.slice().sort(function (a, b) { return b.ts - a.ts; });
     list.innerHTML = sorted.map(function (o) {
-      var payBadge = o.pay === 'fawry'
-        ? '<span class="badge fawry">فوري</span>'
-        : '<span class="badge cash">كاش</span>';
+      var payBadge = o.pay === 'split'
+        ? '<span class="badge split">كاش + فوري</span>'
+        : (o.pay === 'fawry'
+          ? '<span class="badge fawry">فوري</span>'
+          : '<span class="badge cash">كاش</span>');
+      var splitLine = o.pay === 'split'
+        ? '<div class="row-note">كاش ' + fmt(o.cash) + ' · فوري ' + fmt(o.fawry) + '</div>'
+        : '';
       var stateBadge = o.delivered ? '' : '<span class="badge no">لم يُسلَّم</span>';
       var wb = o.waybill ? '#' + esc(o.waybill) : 'بدون رقم';
       var cust = o.customer ? esc(o.customer) : 'عميل بدون اسم';
@@ -349,7 +377,7 @@
       return '<button class="row" data-order="' + o.id + '">' + thumb +
         '<div class="row-main">' +
           '<div class="row-top"><span class="wb">' + wb + '</span>' + payBadge + stateBadge + '</div>' +
-          '<div class="row-sub">' + cust + '</div>' + note +
+          '<div class="row-sub">' + cust + '</div>' + splitLine + note +
         '</div>' +
         '<div class="row-amount"><b>' + fmt(o.amount) + ' <small style="font-size:11.5px;font-weight:600;color:#75858F">ج.م</small></b></div>' +
       '</button>';
@@ -469,7 +497,7 @@
     var o = id ? S.orders.filter(function (x) { return x.id === id; })[0] : null;
     draft = o ? JSON.parse(JSON.stringify(o)) : {
       id: null, date: dayKey, waybill: '', customer: '', phone: '', amount: 0,
-      pay: 'cash', delivered: true, note: '', photo: '', ts: Date.now()
+      pay: 'cash', cash: 0, fawry: 0, delivered: true, note: '', photo: '', ts: Date.now()
     };
     if (!draft.photo) draft.photo = '';
     $('order-title').textContent = o ? 'تعديل الأوردر' : 'أوردر جديد';
@@ -480,6 +508,9 @@
     $('f-note').value = draft.note;
     amt = draft.amount ? String(draft.amount) : '';
     paintAmount();
+    var parts = splitParts(draft);
+    $('f-cash').value = parts.cash ? String(parts.cash) : '';
+    $('f-fawry').value = parts.fawry ? String(parts.fawry) : '';
     setPay(draft.pay);
     setDelivered(draft.delivered);
     renderPhoto();
@@ -488,7 +519,10 @@
   }
 
   var amt = '';
-  function paintAmount() { $('f-amount').textContent = amt === '' ? '0' : fmtKey(amt); }
+  function paintAmount() {
+    $('f-amount').textContent = amt === '' ? '0' : fmtKey(amt);
+    if (draft && draft.pay === 'split') rebalanceSplit();
+  }
   function fmtKey(s) {
     if (s.indexOf('.') >= 0) {
       var p = s.split('.');
@@ -508,11 +542,57 @@
     }
     paintAmount();
   }
-  function setPay(p) {
+  function setSplitInputs(cash, fawry) {
+    $('f-cash').value = cash > 0 ? String(round2(cash)) : '';
+    $('f-fawry').value = fawry > 0 ? String(round2(fawry)) : '';
+    splitHint();
+  }
+
+  /* الفوري بيكمّل الكاش: تكتب واحد والتاني بيتحسب لوحده */
+  function rebalanceSplit() {
+    var total = round2(num(amt, 0));
+    var cash = num($('f-cash').value, 0);
+    if (cash > total) cash = total;
+    setSplitInputs(cash, total - cash);
+  }
+
+  function splitSum() {
+    return round2(num($('f-cash').value, 0) + num($('f-fawry').value, 0));
+  }
+
+  function splitHint() {
+    var h = $('split-hint');
+    if (!h) return true;
+    var total = round2(num(amt, 0));
+    var sum = splitSum();
+    if (!total) { h.textContent = 'اكتب قيمة الأوردر الأول فوق.'; h.className = 'hint'; return false; }
+    if (Math.abs(sum - total) < 0.005) {
+      h.textContent = 'المجموع ' + fmt(sum) + ' ج.م = قيمة الأوردر ✓';
+      h.className = 'hint ok';
+      return true;
+    }
+    h.textContent = 'المجموع ' + fmt(sum) + ' ج.م — لازم يساوي قيمة الأوردر ' + fmt(total) + ' ج.م';
+    h.className = 'hint bad';
+    return false;
+  }
+
+  function setPay(p, fromTap) {
     draft.pay = p;
     Array.prototype.forEach.call($('pay-seg').children, function (b) {
       b.classList.toggle('on', b.getAttribute('data-pay') === p);
     });
+    var box = $('split-box');
+    if (box) box.hidden = (p !== 'split');
+    var total = round2(num(amt, 0));
+    if (p === 'cash') setSplitInputs(total, 0);
+    else if (p === 'fawry') setSplitInputs(0, total);
+    else {
+      var cash = num($('f-cash').value, total);
+      if (cash > total || cash <= 0) cash = total;
+      setSplitInputs(cash, total - cash);
+      var f = $('f-fawry');
+      if (fromTap && f) setTimeout(function () { try { f.focus(); } catch (e) {} }, 140);
+    }
   }
   function setDelivered(v) {
     draft.delivered = v;
@@ -522,16 +602,30 @@
     $('delivered-note').textContent = v ? 'الأوردر اتحصّل واتسلّم للعميل' : 'لسه مااتسلّمش — مش هيتحسب في التحصيل';
   }
   function saveOrder() {
-    var amount = num(amt, 0);
+    var amount = round2(num(amt, 0));
     if (!(amount > 0)) { toast('اكتب المبلغ الأول'); return; }
+    var cash = 0, fawry = 0;
+    if (draft.pay === 'cash') cash = amount;
+    else if (draft.pay === 'fawry') fawry = amount;
+    else {
+      cash = round2(num($('f-cash').value, 0));
+      fawry = round2(num($('f-fawry').value, 0));
+      if (Math.abs(round2(cash + fawry) - amount) > 0.005) {
+        toast('الكاش + الفوري لازم يساوي قيمة الأوردر');
+        splitHint();
+        return;
+      }
+    }
     var payload = {
       id: draft.id || uid(),
       date: draft.date,
       waybill: $('f-waybill').value.trim(),
       customer: $('f-customer').value.trim(),
       phone: $('f-phone').value.trim(),
-      amount: round2(amount),
+      amount: amount,
       pay: draft.pay,
+      cash: cash,
+      fawry: fawry,
       delivered: draft.delivered,
       note: $('f-note').value.trim(),
       photo: draft.photo || '',
@@ -1134,7 +1228,7 @@
       var b = e.target.closest('[data-k]'); if (b) keypadPress(b.getAttribute('data-k'));
     });
     on('pay-seg', 'click', function (e) {
-      var b = e.target.closest('[data-pay]'); if (b) setPay(b.getAttribute('data-pay'));
+      var b = e.target.closest('[data-pay]'); if (b) setPay(b.getAttribute('data-pay'), true);
     });
     on('delivered-switch', 'click', function () { setDelivered(!draft.delivered); });
 
@@ -1194,7 +1288,20 @@
     on('license-ok', 'click', function () { closeSheet('license-sheet'); });
     on('wa-contact', 'click', function () { openOutside('https://wa.me/201026458542'); });
     on('license-wa', 'click', function () { openOutside('https://wa.me/201026458542'); });
+    on('privacy-wa', 'click', function () { openOutside('https://wa.me/201026458542'); });
     on('suggest-idea', 'click', suggestIdea);
+    on('f-cash', 'input', function () {
+      var total = round2(num(amt, 0));
+      var cash = Math.max(0, Math.min(total, num($('f-cash').value, 0)));
+      $('f-fawry').value = cash < total ? String(round2(total - cash)) : '';
+      splitHint();
+    });
+    on('f-fawry', 'input', function () {
+      var total = round2(num(amt, 0));
+      var fawry = Math.max(0, Math.min(total, num($('f-fawry').value, 0)));
+      $('f-cash').value = fawry < total ? String(round2(total - fawry)) : '';
+      splitHint();
+    });
     on('privacy-close', 'click', function () { closeSheet('privacy-sheet'); });
     on('privacy-ok', 'click', function () { closeSheet('privacy-sheet'); });
     on('check-update', 'click', function () { checkUpdate(true); });

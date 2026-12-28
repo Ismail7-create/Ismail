@@ -191,6 +191,13 @@ b{font-weight:700}
 
 /* ---------- top bar ---------- */
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 2px 14px}
+/* هيدر بتلات مناطق: الاسم يمين، التاريخ بين السهمين في النص، وزرار الوضع على الشمال */
+.topbar-3{
+  display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;
+}
+.topbar-3 .brand{justify-self:start;min-width:0}
+.topbar-3 .day-nav{justify-self:center;min-width:0}
+.topbar-3 .theme-btn{justify-self:end}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .brand-mark{
   width:38px;height:38px;border-radius:12px;flex:0 0 auto;
@@ -429,7 +436,7 @@ b{font-weight:700}
 }
 .text-btn{font-size:14px;font-weight:700;padding:6px 8px;border-radius:10px}
 .danger-text{color:var(--red)}
-.sheet-body{padding:14px 16px 8px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1 1 auto}
+.sheet-body{padding:14px 16px 22px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1 1 auto}
 .sheet-foot{
   padding:10px 16px calc(14px + env(safe-area-inset-bottom));
   border-top:1px solid var(--line);background:var(--bg);flex:0 0 auto;
@@ -481,6 +488,23 @@ b{font-weight:700}
   display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--chip-2);
   border-radius:15px;padding:5px;margin-bottom:14px;
 }
+.seg.three{grid-template-columns:repeat(3,1fr)}
+
+/* ---------- أوردر مدفوع جزء كاش وجزء فوري ---------- */
+.split-box{margin:-4px 0 14px}
+.split-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.split-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.split-field span{font-size:12px;font-weight:700;color:var(--ink-soft)}
+.split-field input{
+  width:100%;min-width:0;box-sizing:border-box;
+  height:48px;border:1.5px solid var(--line);border-radius:13px;background:var(--surface);
+  padding:0 12px;font-size:17px;font-weight:800;outline:none;text-align:center;
+  -moz-appearance:textfield;
+}
+.split-field input:focus{border-color:var(--green-line);background:var(--surface-2)}
+.split-field input::-webkit-outer-spin-button,.split-field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.split-box .hint{margin-top:8px}
+.badge.split{background:var(--blue-soft);color:var(--blue);border-color:var(--blue-line)}
 .seg button{
   height:46px;border-radius:11px;font-size:15.5px;font-weight:800;color:var(--ink-soft);
 }
@@ -722,6 +746,7 @@ b{font-weight:700}
 .doc p{font-size:13px;line-height:1.95;color:var(--ink-soft);margin:0 0 10px}
 .doc-list{margin:0 0 10px;padding-inline-start:20px}
 .doc-list li{font-size:13px;line-height:1.9;color:var(--ink-soft);margin-bottom:4px}
+.doc-note{font-size:11.5px;color:var(--muted);text-align:center;margin-top:8px}
 .doc code{font-size:12px;background:var(--chip);border-radius:6px;padding:0 5px;direction:ltr;display:inline-block}
 .doc .wabtn{max-width:280px;margin-inline:auto}
 
