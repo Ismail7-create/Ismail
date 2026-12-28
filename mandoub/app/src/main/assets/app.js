@@ -5,10 +5,15 @@
   'use strict';
 
   var STORE = 'mandoub.v1';
-  var VERSION = '1.2.5';
-  var BUILD = 8;
+  var VERSION = '1.2.6';
+  var BUILD = 9;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.2.6', d: '29 ديسمبر 2026', items: [
+      'زرار في أعلى كل شاشة بيقلب بين الوضع الداكن والوضع الفاتح',
+      'الاختيار بيتحفظ ويفضل زي ما هو في كل الشاشات والصفحات والشيتات',
+      'أول تشغيل بيمشي على وضع الفون نفسه، وبعد كده اختيارك هو اللي يمشي'
+    ]},
     { v: '1.2.5', d: '29 ديسمبر 2026', items: [
       'مربع تحديث على الشاشة الرئيسية: رقم الإصدار الجديد وقائمة الإضافات وزرار «تحديث» وزرار «إلغاء» — بيظهر لوحده أول ما يفتح التطبيق لو فيه نسخة أحدث',
       'زرار التنزيل بيسحب ملف النسخة من GitHub Releases لوحده جوه التطبيق، بشريط تقدّم وبعدها تثبيت',
@@ -65,6 +70,53 @@
     var el = $(id);
     if (el) el.addEventListener(ev, fn);
   }
+  /* ---------------- الوضع الداكن / الفاتح ---------------- */
+  var THEME_KEY = 'mandoub.theme';
+
+  function systemTheme() {
+    try {
+      if (NATIVE && typeof NATIVE.systemTheme === 'function') {
+        var t = NATIVE.systemTheme();
+        if (t === 'dark' || t === 'light') return t;
+      }
+    } catch (e) {}
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
+    } catch (e) {}
+    return 'light';
+  }
+
+  function storedTheme() {
+    try {
+      var v = localStorage.getItem(THEME_KEY);
+      return (v === 'dark' || v === 'light') ? v : null;
+    } catch (e) { return null; }
+  }
+
+  function currentTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  }
+
+  function applyTheme(mode, save) {
+    var dark = mode === 'dark';
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var meta = document.getElementById('theme-color');
+    if (meta) meta.setAttribute('content', dark ? '#0E1519' : '#0B5D46');
+    if (save) { try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch (e) {} }
+    try { if (NATIVE && typeof NATIVE.setTheme === 'function') NATIVE.setTheme(dark ? 'dark' : 'light'); } catch (e) {}
+    var label = dark ? 'الوضع الفاتح' : 'الوضع الداكن';
+    var all = document.querySelectorAll('[data-theme-toggle]');
+    for (var i = 0; i < all.length; i++) {
+      all[i].setAttribute('aria-label', label);
+      all[i].setAttribute('title', label);
+    }
+  }
+
+  function toggleTheme() {
+    applyTheme(currentTheme() === 'dark' ? 'light' : 'dark', true);
+    toast(currentTheme() === 'dark' ? 'الوضع الداكن' : 'الوضع الفاتح');
+  }
+
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function todayKey() { var d = new Date(); return keyOf(d); }
   function keyOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -1134,6 +1186,8 @@
     on('privacy-ok', 'click', function () { closeSheet('privacy-sheet'); });
     on('check-update', 'click', function () { checkUpdate(true); });
     on('update-download', 'click', updateAction);
+    var tbtns = document.querySelectorAll('[data-theme-toggle]');
+    for (var ti = 0; ti < tbtns.length; ti++) tbtns[ti].addEventListener('click', toggleTheme);
     on('upd-go', 'click', updateAction);
     on('upd-cancel', 'click', function () { closeSheet('update-sheet'); });
     on('update-banner', 'click', function () {
@@ -1207,6 +1261,7 @@
   function step(fn) { try { fn(); } catch (e) { } }
 
   function boot() {
+    step(function () { applyTheme(storedTheme() || systemTheme(), false); });
     step(load);
     step(refreshPhotoNames);
     step(wire);
