@@ -5,10 +5,15 @@
   'use strict';
 
   var STORE = 'mandoub.v1';
-  var VERSION = '1.2.2';
-  var BUILD = 5;
+  var VERSION = '1.2.3';
+  var BUILD = 6;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.2.3', d: '28 ديسمبر 2026', items: [
+      'صفحة «حقوق الملكية والترخيص»: مربع الحقوق، وقسم الاستخدام، وقسم المصادر الخارجية بتراخيصها (Tesseract وtessdata وTesseract4Android وLeptonica وAndroidX)',
+      'سياسة الخصوصية بنفس شكل التطبيق التاني: «آخر تحديث» والإصدار، مربع الخلاصة، وأقسام واضحة، وزرار «رجوع للتطبيق»',
+      'ترتيب الإعدادات اتطابق أكتر مع التطبيق التاني: «حول» فوق سطر الإصدار، والترخيص جوه كارت «حول»'
+    ]},
     { v: '1.2.2', d: '28 ديسمبر 2026', items: [
       'شاشة الإعدادات بقت بنفس ترتيب وتنسيق التطبيق التاني: أقسام واضحة، وكارت «حول» فيه الاسم ووصف التطبيق وزر واتساب وسياسة الخصوصية',
       'صفحة جديدة «مصادر البيانات والترخيص»: محرك Tesseract وموديلات اللغة والمكتبات وتراخيصها',
@@ -349,6 +354,8 @@
   function renderSettings() {
     $('rate-input').value = String(S.rate);
     $('about-version').textContent = VERSION;
+    var pv = $('privacy-ver');
+    if (pv) pv.textContent = VERSION;
     rateHint();
   }
   function rateHint(msg, kind) {
@@ -1008,6 +1015,7 @@
     on('license-close', 'click', function () { closeSheet('license-sheet'); });
     on('license-ok', 'click', function () { closeSheet('license-sheet'); });
     on('wa-contact', 'click', function () { openOutside('https://wa.me/201026458542'); });
+    on('license-wa', 'click', function () { openOutside('https://wa.me/201026458542'); });
     on('suggest-idea', 'click', suggestIdea);
     on('privacy-close', 'click', function () { closeSheet('privacy-sheet'); });
     on('privacy-ok', 'click', function () { closeSheet('privacy-sheet'); });
