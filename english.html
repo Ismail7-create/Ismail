@@ -152,6 +152,18 @@ button:active{transform:scale(.97)}
 <meta name="theme-color" content="#08080f">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <style>
+/* 1.4.0: the about screen and the settings sheet must never overlap or clip */
+.sheetbox{min-width:0}
+.about{display:block;min-width:0;max-width:100%;overflow:hidden;text-align:center}
+.aboutname{display:block;line-height:1.5}
+.aboutrole{font-size:11px;color:#6b7190;margin-top:4px;letter-spacing:.4px;line-height:1.6}
+.abouttxt{display:block;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.9;margin-top:10px}
+.about .wabtn{display:block;width:100%;max-width:100%;box-sizing:border-box;margin:12px 0 0;padding:13px 14px;line-height:1.5;text-align:center;border-radius:12px;font-size:13.5px}
+.about .wabtn + .wabtn{margin-top:10px}
+.about .aboutlink{display:block;margin-top:14px;white-space:normal}
+.about .cright{margin-top:14px;line-height:1.7;white-space:normal;overflow-wrap:anywhere}
+</style>
+<style>
 .tabs{gap:6px}
 .tabs button{padding:10px 0;font-size:12.5px}
 .qopt{display:block;width:100%;max-width:470px;text-align:center;margin-top:8px;padding:14px 12px;font-size:14.5px;border-radius:14px;background:#14141f;border:1px solid #2a2a3d;color:#dfe2ee}
@@ -214,6 +226,31 @@ let sentDone = +(localStorage.getItem(SKEY) || 0);
 let custom = JSON.parse(localStorage.getItem(CKEY) || "[]");
 let revMap = JSON.parse(localStorage.getItem(RKEY) || "{}");
 let today = [], idx = 0, revChecked = false, mediaRec = null, chunks = [], recording = false, listening = false, recog = null;
+
+/* ---------- the Android app's own voice and microphone ---------- */
+function bridge(){
+  try{
+    return (window.AndroidBridge && typeof window.AndroidBridge.speak === "function") ? window.AndroidBridge : null;
+  }catch(e){ return null; }
+}
+function inApp(){ return !!bridge(); }
+function canSpeak(){ return inApp() || !!window.speechSynthesis; }
+function stopSpeakAll(){
+  const br = bridge();
+  if(br){ try{ if(br.stopSpeak) br.stopSpeak(); }catch(e){} }
+  try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
+}
+function versionUrl(){
+  // In the app version.json sits next to the page, so the real check has to
+  // read the published file; in the browser the local one is the published one.
+  return inApp() ? "https://ismail7-create.github.io/Ismail/version.json" : "./version.json";
+}
+const RELEASES_PAGE = "https://github.com/Ismail7-create/Ismail/releases/latest";
+function openUpdatePage(){
+  // Inside the app this leaves the WebView and opens the download page in the
+  // phone's browser (MainActivity sends every outside link there).
+  location.href = RELEASES_PAGE;
+}
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 
@@ -556,7 +593,7 @@ function renderRevSent(){
 }
 function revToggle(){ revShown = !revShown; render(); }
 function revSentYes(){ revShown = false; if(idx < today.length - 1){ idx++; } render(); }
-function revSentNo(){ revShown = true; if(window.speechSynthesis){ speechSynthesis.cancel(); say(today[idx][0]); } render(); }
+function revSentNo(){ revShown = true; if(canSpeak()){ stopSpeakAll(); say(today[idx][0]); } render(); }
 
 function renderRev(){
   $("result").style.display = "none";
@@ -583,7 +620,7 @@ function renderRev(){
   const a = $("ans");
   if(a){ a.addEventListener("keydown", function(e){ if(e.key === "Enter"){ checkRev(); } }); setTimeout(function(){ try{ a.focus(); }catch(e){} }, 120); }
 }
-function speakRev(){ if(window.speechSynthesis){ speechSynthesis.cancel(); say(today[idx][0], false); } }
+function speakRev(){ if(canSpeak()){ stopSpeakAll(); say(today[idx][0], false); } }
 function checkRev(){
   const a = $("ans"); if(!a) return;
   const target = today[idx][0];
@@ -720,28 +757,40 @@ function setRate(v){
   say("This is the new speed.", false);
 }
 function say(text){
+  const rate = Math.max(0.3, 0.85 * rateFactor());
+  const vol = (typeof S.vol === "number") ? S.vol : 1;
+  const br = bridge();
+  if(br){
+    // The APK speaks through Android's own TextToSpeech: WebView has no voices.
+    try{
+      if(br.speakEx) br.speakEx(String(text), "en-US", rate, vol);
+      else br.speak(String(text), "en-US");
+      return;
+    }catch(e){}
+  }
   if(!window.speechSynthesis) return;
   try{ if(speechSynthesis.paused) speechSynthesis.resume(); }catch(e){}
   const a = new SpeechSynthesisUtterance(text);
-  a.lang = "en-US"; a.rate = Math.max(0.3, 0.85 * rateFactor());
-  a.volume = (typeof S.vol === "number") ? S.vol : 1;
+  a.lang = "en-US"; a.rate = rate;
+  a.volume = vol;
   const v = bestVoice(); if(v) a.voice = v;
   a.pitch = 1;
   speechSynthesis.speak(a);
 }
 function speak(){
-  if(!window.speechSynthesis) return;
+  if(!canSpeak()) return;
   const c = today[idx];
-  speakNow(c[0]);
+  if(c) speakNow(c[0]);
 }
 function speakEx(){
-  if(!window.speechSynthesis) return;
+  if(!canSpeak()) return;
   const c = today[idx];
   if(c && c[3]) speakNow(c[3]);
 }
 function speakSent(){
-  if(!window.speechSynthesis) return;
-  speakNow(today[idx][0]);
+  if(!canSpeak()) return;
+  const c = today[idx];
+  if(c) speakNow(c[0]);
 }
 function next(){ if(idx < today.length - 1){ idx++; render(); } }
 function mark(){
@@ -776,12 +825,22 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.3.0";
-const BUILD = 14;
+const VERSION = "1.4.0";
+const BUILD = 15;
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
+  {v:"1.4.0", b:15, d:"28 ديسمبر 2026", items:[
+    "الصوت بقى شغال جوه التطبيق: «اسمع الكلمة» و«اسمع الجملة» والقاموس بينطقوا بصوت أندرويد نفسه",
+    "«اختبر نطقي» بقى شغال جوه التطبيق بالمايك، وبيقارن نطقك بنفس منطق المتصفح",
+    "«سجّل» بقى بيسجل صوتك وتسمع نفسك بعدها",
+    "مستوى الصوت وسرعة النطق («جرّب الصوت» و⚡) شغالين مع الصوت الجديد",
+    "«التحقق من التحديثات» بيقرا النسخة الجديدة من النت جوه التطبيق",
+    "شاشة «حول» اتظبطت: النص والأزرار مش متداخلة ومفيش تكرار",
+    "شيلنا «ثبّت التطبيق على الشاشة» من الإعدادات، بقى تطبيق حقيقي",
+    "الإشعارات مش جوه التطبيق، تذكيرات Instinct بتوصلك على الشات"
+  ]},
   {v:"1.3.0", b:14, d:"28 ديسمبر 2026", items:[
     "القاموس الكامل بينزّل لوحده أول مرة تفتح «ترجمة»، وبعدها أوفلاين للأبد",
     "شاشة التحديث بقت بشاشة كاملة، وفي آخرها «تحديث» و«إلغاء»",
@@ -837,7 +896,7 @@ function toast(msg){
   clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove("show"); }, 2800);
 }
 function checkUpdate(silent){
-  fetch("./version.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
+  fetch(versionUrl() + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
     if(j && isNewer(j)){ upInfo = j; showUpdatePopup(j); if(!silent) toast("فيه نسخة جديدة"); }
     else if(!silent){ toast("انت على آخر إصدار (" + VERSION + ")"); }
   }).catch(function(){ if(!silent){ toast("مش قادر أوصل للنت. جرّب وانت متصل."); } });
@@ -882,23 +941,19 @@ function openSettings(){
     '<div class="sect">التطبيق</div>' +
     '<div class="srow"><span>مميزات التطبيق</span><button class="ghost" onclick="showIntro(true)">اعرض</button></div>' +
     '<div class="srow"><span>نسخة احتياطية</span><button class="ghost" onclick="openBackup()">اعمل</button></div>' +
-    (isStandalone()
-      ? '<div class="srow"><span>التطبيق متثبت على الشاشة ✓</span></div>'
-      : '<div class="srow"><span>ثبّت التطبيق على الشاشة</span><button class="ghost" onclick="installApp()">ثبّت</button></div>') +
     '<div class="sect">التحديثات</div>' +
     '<div class="srow"><span>التحقق من التحديثات</span><button class="ghost" onclick="checkUpdate(false)">تحقق</button></div>' +
-    '<div class="srow"><span>الإشعارات</span><button class="ghost" onclick="testNotif()">جرّب</button></div>' +
+    (inApp() ? '' : '<div class="srow"><span>الإشعارات</span><button class="ghost" onclick="testNotif()">جرّب</button></div>') +
     '<div class="srow"><span>الجديد في النسخة</span><button class="ghost" onclick="showWhatsNew()">اعرض</button></div>' +
     '<div class="srow"><button class="ghost" onclick="suggestIdea()">اقترح فكرة أو ميزة</button></div>' +
     '<div class="sect">حول</div>' +
     '<div class="about"><div class="aboutname">م/ إسماعيل أحمد</div>' +
-      '<div class="abouttxt">تطبيق تعلّم إنجليزي عربي الأول، مبني حوالين كلام الشغل والحياة اليومية. بيعمل أوفلاين بالكامل.</div>' +
+      '<div class="aboutrole">English Daily</div>' +
+      '<div class="abouttxt">تطبيق تعلّم إنجليزي عربي، مبني حوالين كلام الشغل والحياة اليومية، وبيعمل أوفلاين بالكامل.</div>' +
       '<a class="wabtn" href="https://wa.me/201026458542" target="_blank" rel="noopener">تواصل معايا على واتساب</a>' +
-      '<a class="wabtn" style="margin-top:8px" href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>' +
+      '<a class="wabtn" href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>' +
       '<a class="aboutlink" href="./LICENSE.md" target="_blank" rel="noopener">مصادر البيانات والترخيص</a>' +
-      '<div class="cright">© ٢٠٢٦ إسماعيل أحمد — كل الحقوق محفوظة</div>' +
-      '<div class="endline">تجربة سعيدة</div>' +
-      '<div class="endname">م/ إسماعيل أحمد</div></div>' +
+      '<div class="cright">© ٢٠٢٦ إسماعيل أحمد — كل الحقوق محفوظة</div></div>' +
 
     '<div class="verline">الإصدار ' + VERSION + '</div>' +
     '<div class="endrow"><div class="srow"><button class="danger" onclick="wipeAll()">صفّر التقدم</button></div>' +
@@ -942,8 +997,8 @@ function applyBright(){
   const d = $("dimmer"); if(d) d.style.opacity = String(Math.max(0, Math.min(0.65, (1 - b) * 1.08)));
 }
 function speakNow(text){
-  if(!window.speechSynthesis) return;
-  try{ speechSynthesis.cancel(); }catch(e){}
+  if(!canSpeak()) return;
+  stopSpeakAll();
   setTimeout(function(){ say(text); }, 90);
 }
 let volT = null;
@@ -966,6 +1021,8 @@ function wipeAll(){
 }
 function exitApp(){
   closeSettings();
+  const br = bridge();
+  if(br && br.exitApp){ try{ br.exitApp(); return; }catch(e){} }
   try{ window.close(); }catch(e){}
   setTimeout(function(){
     if(!document.hidden){ alert("المتصفح مش بيسمح للصفحة تقفل نفسها. اقفل التطبيق بزر الرجوع في الفون."); }
@@ -1006,11 +1063,31 @@ function showResult(ok, html){
 }
 
 function listen(){
+  const br = bridge();
+  if(br && br.startListening){
+    // Native Android recogniser: no WebView speech API exists inside the app.
+    if(listening){
+      listening = false;
+      if($("lisBtn")) $("lisBtn").textContent = "🎧 اختبر نطقي";
+      try{ if(br.stopListening) br.stopListening(); }catch(e){}
+      return;
+    }
+    if(!today[idx]){ return; }
+    listening = true;
+    if($("lisBtn")) $("lisBtn").textContent = "⏹ بسمعك...";
+    if($("hint")) $("hint").textContent = "اتكلم بالإنجليزي...";
+    try{ br.startListening(); }
+    catch(e){
+      listening = false;
+      if($("lisBtn")) $("lisBtn").textContent = "🎧 اختبر نطقي";
+      if($("hint")) $("hint").textContent = "مش قادر أفتح المايك. جرّب تاني.";
+    }
+    return;
+  }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if(!SR){ $("hint").textContent = "المتصفح ده مش بيدعم الاستماع. استخدم Chrome."; return; }
   if(listening){ try{ recog.stop(); }catch(e){} return; }
-  const isS = (mode === "s");
-  const target = today[idx][0];
+  if(!today[idx]){ return; }
   recog = new SR();
   recog.lang = "en-US"; recog.interimResults = false; recog.maxAlternatives = 3; recog.continuous = false;
   const btn = $("lisBtn");
@@ -1019,35 +1096,140 @@ function listen(){
   recog.onerror = function(e){
     listening = false;
     if($("lisBtn")) $("lisBtn").textContent = "🎧 اختبر نطقي";
-    if(e.error === "no-speech"){ $("hint").textContent = "مسمعتش حاجة. جرّب تاني واتكلم أوضح."; }
-    else if(e.error === "network"){ $("hint").textContent = "التصحيح محتاج نت. من غير نت استخدم التسجيل والسماع."; }
-    else if(e.error === "not-allowed"){ $("hint").textContent = "المايك مرفوض. اسمح للمتصفح بالمايك."; }
-    else { $("hint").textContent = "حصلت مشكلة في الاستماع: " + e.error; }
+    speechError(e.error);
   };
   recog.onresult = function(e){
     const alts = [];
     for(let i = 0; i < e.results[0].length; i++) alts.push(e.results[0][i].transcript);
-    if(isS){
-      let best = alts[0] || "", bestPct = -1, bestMiss = [];
-      for(const a of alts){ const r = cover(target, a); if(r.pct > bestPct){ bestPct = r.pct; best = a; bestMiss = r.miss; } }
-      const pct = Math.round(Math.max(0, bestPct) * 100);
-      const ok = pct >= 70;
-      showResult(ok,
-        (ok ? '✅ <b>نطقك حلو</b> — ' + pct + '%' : '❌ <b>لسه محتاج تمرين</b> — ' + pct + '%') +
-        '<br>سمعت: <b>' + esc(best.trim()) + '</b>' +
-        (bestMiss.length ? '<br>كلمات ناقصة: <b>' + esc(bestMiss.join(", ")) + '</b>' : ''));
-    } else {
-      const tn = norm(target);
-      let best = alts[0] || "", bestPct = -1;
-      for(const a of alts){ const p = sim(norm(a), tn); if(p > bestPct){ bestPct = p; best = a; } }
-      const pct = Math.round(Math.max(0, bestPct) * 100);
-      const ok = pct >= 80;
-      showResult(ok,
-        (ok ? '✅ <b>نطقك صح</b> — ' + pct + '%' : '❌ <b>لسه محتاج تمرين</b> — ' + pct + '%') +
-        '<br>سمعت: <b>' + esc(best.trim()) + '</b>' + (ok ? '' : '<br>المفروض: <b>' + esc(target) + '</b>'));
-    }
+    speechDone(alts);
   };
   try{ recog.start(); }catch(err){ listening = false; }
+}
+
+/* One comparison for both microphones: the browser's and Android's. */
+function speechDone(alts){
+  listening = false;
+  if($("lisBtn")) $("lisBtn").textContent = "🎧 اختبر نطقي";
+  alts = (alts || []).map(function(a){ return String(a || ""); }).filter(function(a){ return a.trim(); });
+  if(!alts.length){
+    if($("hint")) $("hint").textContent = "مسمعتش حاجة. جرّب تاني واتكلم أوضح.";
+    return;
+  }
+  const cur = today[idx];
+  if(!cur){ return; }
+  const isS = (mode === "s");
+  const target = cur[0];
+  if(isS){
+    let best = alts[0] || "", bestPct = -1, bestMiss = [];
+    for(const a of alts){ const r = cover(target, a); if(r.pct > bestPct){ bestPct = r.pct; best = a; bestMiss = r.miss; } }
+    const pct = Math.round(Math.max(0, bestPct) * 100);
+    const ok = pct >= 70;
+    showResult(ok,
+      (ok ? '✅ <b>نطقك حلو</b> — ' + pct + '%' : '❌ <b>لسه محتاج تمرين</b> — ' + pct + '%') +
+      '<br>سمعت: <b>' + esc(best.trim()) + '</b>' +
+      (bestMiss.length ? '<br>كلمات ناقصة: <b>' + esc(bestMiss.join(", ")) + '</b>' : ''));
+  } else {
+    const tn = norm(target);
+    let best = alts[0] || "", bestPct = -1;
+    for(const a of alts){ const p = sim(norm(a), tn); if(p > bestPct){ bestPct = p; best = a; } }
+    const pct = Math.round(Math.max(0, bestPct) * 100);
+    const ok = pct >= 80;
+    showResult(ok,
+      (ok ? '✅ <b>نطقك صح</b> — ' + pct + '%' : '❌ <b>لسه محتاج تمرين</b> — ' + pct + '%') +
+      '<br>سمعت: <b>' + esc(best.trim()) + '</b>' + (ok ? '' : '<br>المفروض: <b>' + esc(target) + '</b>'));
+  }
+}
+
+function speechError(code){
+  const h = $("hint"); if(!h) return;
+  if(code === "denied" || code === "not-allowed" || code === "insufficient-permissions"){
+    h.textContent = "المايك مرفوض. من إعدادات الفون: التطبيقات ← English Daily ← الأذونات ← الميكروفون ← اسمح، وبعدين جرّب تاني.";
+  } else if(code === "no-speech" || code === "speech-timeout"){
+    h.textContent = "مسمعتش حاجة. جرّب تاني واتكلم أوضح.";
+  } else if(code === "network" || code === "network-timeout" || code === "server"){
+    h.textContent = "الاستماع محتاج نت. جرّب وانت متصل بالنت.";
+  } else if(code === "unavailable"){
+    h.textContent = "الاستماع مش متاح على الفون ده.";
+  } else if(code === "busy"){
+    h.textContent = "المايك مشغول. اقفل أي تطبيق تاني بيستخدمه وجرّب.";
+  } else {
+    h.textContent = "حصلت مشكلة في الاستماع. جرّب تاني.";
+  }
+}
+
+/* The app calls these three when Android's recogniser answers. */
+window.__speechResult = function(alts){ if(typeof alts === "string") alts = [alts]; speechDone(alts); };
+window.__speechStart = function(){ listening = true; if($("lisBtn")) $("lisBtn").textContent = "⏹ بسمعك..."; };
+window.__speechError = function(code){ listening = false; if($("lisBtn")) $("lisBtn").textContent = "🎧 اختبر نطقي"; speechError(code); };
+
+/* "سجّل": record your own voice and hear it back. Works offline. */
+function toggleRec(){
+  const btn = $("recBtn");
+  if(recording){
+    try{ if(mediaRec && mediaRec.state !== "inactive") mediaRec.stop(); }catch(e){ recording = false; if(btn) btn.textContent = "🎙 سجّل"; }
+    return;
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    if($("hint")) $("hint").textContent = "التسجيل مش متاح على الجهاز ده.";
+    return;
+  }
+  const br = bridge();
+  if(br && br.askMic){
+    // Ask Android for the microphone first; it answers with __micReady/__micDenied.
+    window.__micReady = function(){ startRec(); };
+    window.__micDenied = function(){
+      recording = false;
+      if($("recBtn")) $("recBtn").textContent = "🎙 سجّل";
+      speechError("denied");
+    };
+    try{ br.askMic(); return; }catch(e){}
+  }
+  startRec();
+}
+function startRec(){
+  const btn = $("recBtn");
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+    chunks = [];
+    try{ mediaRec = new MediaRecorder(st); }
+    catch(e){
+      st.getTracks().forEach(function(t){ t.stop(); });
+      if($("hint")) $("hint").textContent = "التسجيل مش متاح على الجهاز ده.";
+      return;
+    }
+    mediaRec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
+    mediaRec.onstop = function(){
+      recording = false;
+      try{ st.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+      if(btn) btn.textContent = "🎙 سجّل";
+      const type = (chunks[0] && chunks[0].type) || "audio/webm";
+      const blob = new Blob(chunks, {type: type});
+      if(!blob.size){ if($("hint")) $("hint").textContent = "مفيش تسجيل. جرّب تاني."; return; }
+      playRec(blob);
+    };
+    mediaRec.start();
+    recording = true;
+    if(btn) btn.textContent = "⏹ وقّف";
+    if($("hint")) $("hint").textContent = "بسجّل... اضغط «وقّف» لما تخلص، وهتسمع نفسك.";
+  }).catch(function(){
+    recording = false;
+    if(btn) btn.textContent = "🎙 سجّل";
+    speechError("denied");
+  });
+}
+function playRec(blob){
+  let url = "";
+  try{ url = URL.createObjectURL(blob); }catch(e){}
+  if(!url){ if($("hint")) $("hint").textContent = "مش قادر أشغّل التسجيل."; return; }
+  const el = $("audio");
+  if(el){
+    el.src = url;
+    el.style.display = "block";
+    const pr = el.play();
+    if(pr && pr.catch) pr.catch(function(){});
+  } else {
+    try{ new Audio(url).play(); }catch(e){}
+  }
+  if($("hint")) $("hint").textContent = "ده تسجيلك. قارنه بنطق «اسمع الكلمة».";
 }
 
 document.addEventListener("click", function(e){ var q = $("quick"); if(!q || !q.classList.contains("show")) return; if(q.contains(e.target)) return; if(e.target.closest && e.target.closest(".hbtn")) return; q.classList.remove("show"); quickKind = null; });
@@ -1075,7 +1257,7 @@ function isNewer(j){
   return !!j.version && j.version !== VERSION;
 }
 function startupUpdateCheck(){
-  fetch("./version.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
+  fetch(versionUrl() + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
     if(isNewer(j)) showUpdatePopup(j);
   }).catch(function(){});
 }
@@ -1093,10 +1275,12 @@ function showUpdatePopup(j){
   el.innerHTML = '<div class="introbox">' +
     '<div class="introico">🎉</div>' +
     '<h2>تحديث جديد</h2>' +
-    '<p class="introsub">وصلت نسخة جديدة من التطبيق. دي الحاجات اللي اتضافت:</p>' +
+    '<p class="introsub">' + (inApp() ? "وصلت نسخة جديدة. نزّلها من صفحة التحميل وثبّتها فوق القديمة، وتقدمك هيفضل زي ما هو:" : "وصلت نسخة جديدة من التطبيق. دي الحاجات اللي اتضافت:") + '</p>' +
     '<div class="iflist">' + feats + '</div>' +
     '<div class="introver">الإصدار ' + esc2(VERSION) + '</div>' +
-    '<button class="pri introbtn" onclick="doUpdate()">تحديث</button>' +
+    (inApp()
+      ? '<button class="pri introbtn" onclick="openUpdatePage()">نزّل النسخة الجديدة</button>'
+      : '<button class="pri introbtn" onclick="doUpdate()">تحديث</button>') +
     '<div class="row" style="max-width:none;margin-top:10px"><button onclick="closeUpPop()">إلغاء</button></div>' +
     '</div>';
   el.classList.add("show");
@@ -1108,6 +1292,7 @@ function closeUpPop(){
 
 /* permissions asked once, on first run */
 function maybeAskPerms(){
+  if(inApp()) return; // the app has no web notifications; the mic is asked for when he uses it
   if(localStorage.getItem("eng_perms_v1")) return;
   var el = document.getElementById("perms");
   if(!el){ el = document.createElement("div"); el.id = "perms"; el.className = "sheet"; document.body.appendChild(el); }

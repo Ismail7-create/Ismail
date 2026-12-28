@@ -1,7 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- No permissions at all: no internet, no microphone, no storage. -->
+    <!--
+      INTERNET: only for "التحقق من التحديثات", which reads version.json from
+      GitHub Pages. Everything the app itself shows comes from the APK.
+      RECORD_AUDIO: the microphone for "اختبر نطقي" and "سجّل".
+      No storage, no location, no contacts, no ads.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Android 11+ hides other apps unless they are named here: without these
+         two the app cannot find the phone's speech engine or speech recogniser. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"

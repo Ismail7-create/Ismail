@@ -11,12 +11,22 @@ APK always carries whatever is on `main`.
   WebView served from `https://appassets.androidplatform.net/assets/` through
   `WebViewAssetLoader`, so `fetch()`, `localStorage` and relative URLs behave
   like they do in a browser. External links open in the phone's browser.
-- `app/src/main/AndroidManifest.xml` — no permissions at all.
+  WebView has no `speechSynthesis` and no `webkitSpeechRecognition`, so
+  `MainActivity.Bridge` (exposed to the page as `window.AndroidBridge`) gives it
+  Android's `TextToSpeech` (`speak`, `speakEx`, `stopSpeak`) and
+  `SpeechRecognizer` (`startListening`, `stopListening`, `askMic`). Results go
+  back through `window.__speechResult/__speechStart/__speechError`; the same
+  page in a browser keeps using the browser APIs.
+- `app/src/main/AndroidManifest.xml` — two permissions: `INTERNET` (only for the
+  update check, which reads `version.json` from GitHub Pages) and `RECORD_AUDIO`
+  (the microphone for "اختبر نطقي" and "سجّل"), plus the `<queries>` entries that
+  Android 11+ needs before an app can see the phone's speech engine and
+  recogniser.
 - `signing/release.jks` — the app's signing key, so a new APK installs over the
   old one and keeps the saved words. Key alias `ismail`; the password is in
   `app/build.gradle`.
 - `.github/workflows/build-apk.yml` (repo root) — builds the APK on GitHub
-  Actions and publishes it as the release `v1.3.0-apk`.
+  Actions and publishes it as the release `v1.3.0-apk` (latest: `v1.4.0-apk`).
 
 ## Releasing a new version
 
