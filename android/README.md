@@ -41,13 +41,18 @@ APK always carries whatever is on `main`.
 
 | | |
 |---|---|
-| Keystore file | `~/.english-daily/english-daily-release.jks` on the build machine, **outside this repo** |
+| Keystore file | `/downloads/keys/english-daily-release.jks` — this folder is kept between runs (unlike `/workspace`) |
+| Base64 copy of it | `/downloads/keys/english-daily-release.jks.b64` |
 | Keystore type | PKCS12 |
 | Key alias | `ismail-english-release` |
 | Algorithm | RSA 4096, SHA256withRSA |
 | Valid until | 15 May 2054 (10,000 days) |
-| Certificate SHA-256 | `4D:15:6E:2B:27:44:BF:74:AA:C2:2F:63:02:BF:C8:0D:48:28:5E:6C:07:20:F7:40:9E:37:9D:4C:5F:E9:53:9D` |
-| Password | in the vault, entry "English Daily APK signing key" — never in a file in this repo |
+| Certificate SHA-256 | `2A:F3:2F:3C:3F:87:5A:FC:F7:95:45:4C:90:B4:30:60:72:77:F7:83:0D:FD:6F:86:5E:B8:85:05:9D:E7:88:0B` |
+| Password | in the vault, entry "English Daily APK signing key v2" — never in a file in this repo |
+
+Note: an older vault entry called "English Daily APK signing key" holds the password of
+the key created on 28 Dec 2026 whose keystore file was lost; it signs nothing now.
+The current key is the one above (created 28 Dec 2026, build 21).
 
 The password reaches the build through the environment (`KEYSTORE_FILE`,
 `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) or a `keystore.properties`
@@ -72,8 +77,13 @@ history is not done yet.
 ```bash
 # 1. site files into the APK
 mkdir -p android/app/src/main/assets
-cp english.html manifest.json icon-192.png icon-512.png dict.json privacy.html \
-   LICENSE.md sw.js version.json android/app/src/main/assets/
+cp english.html manifest.json icon-192.png icon-512.png dict.json \
+   privacy.html license.html LICENSE.md sw.js version.json \
+   android/app/src/main/assets/
+# every page the app opens inside itself has to be in the APK
+for f in english.html privacy.html license.html LICENSE.md version.json dict.json; do
+  test -f "android/app/src/main/assets/$f" || { echo "missing in assets: $f"; exit 1; }
+done
 
 # 2. build (needs JDK 17, Android SDK platform 34 + build-tools 34.0.0, Gradle 8.7)
 export KEYSTORE_FILE=~/.english-daily/english-daily-release.jks
@@ -93,7 +103,7 @@ $ANDROID_HOME/build-tools/34.0.0/apksigner verify --print-certs \
    `english.html`.
 2. Bump `versionCode` (must go up) and `versionName` in `app/build.gradle`.
 3. Build and sign with the key above, then attach the APK to a new GitHub
-   release (tag `v<version>-apk`), named `EnglishDaily-<version>.apk`.
+   release (tag `v<version>-apk`, e.g. `v1.1.0-apk`), named `EnglishDaily-<version>.apk`.
 4. Check the download returns 200 and the APK's certificate is the one in the
    table above.
 5. Update `RELEASE_NOTES.md` and the release notes on GitHub.

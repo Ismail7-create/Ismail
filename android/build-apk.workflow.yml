@@ -43,7 +43,12 @@ jobs:
         run: |
           set -e
           mkdir -p android/app/src/main/assets
-          cp english.html manifest.json icon-192.png icon-512.png dict.json privacy.html LICENSE.md sw.js version.json android/app/src/main/assets/
+          cp english.html manifest.json icon-192.png icon-512.png dict.json \
+             privacy.html license.html LICENSE.md sw.js version.json \
+             android/app/src/main/assets/
+          for f in english.html privacy.html license.html LICENSE.md version.json dict.json; do
+            test -f "android/app/src/main/assets/$f" || { echo "missing in assets: $f"; exit 1; }
+          done
           ls -l android/app/src/main/assets
 
       - name: Write the signing key
@@ -75,7 +80,7 @@ jobs:
           "$BT/aapt" dump badging "$APK" | head -15
           unzip -l "$APK" | grep -E 'AndroidManifest.xml|classes.dex|assets/(english.html|dict.json)'
           mkdir -p out
-          cp "$APK" "out/EnglishDaily-1.0.0-r2.apk"
+          cp "$APK" "out/EnglishDaily-1.1.0.apk"
           ls -l out
 
       - name: Publish GitHub release
@@ -83,7 +88,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          gh release delete v1.0.0-apk-r2 --yes --cleanup-tag || true
-          gh release create v1.0.0-apk-r2 out/EnglishDaily-1.0.0-r2.apk \
-            --title "English Daily 1.0.0 (build 20) — APK" \
+          gh release delete v1.1.0-apk --yes --cleanup-tag || true
+          gh release create v1.1.0-apk out/EnglishDaily-1.1.0.apk \
+            --title "English Daily 1.1.0 (build 21) — APK" \
             --notes-file android/RELEASE_NOTES.md

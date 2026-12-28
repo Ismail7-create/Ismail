@@ -163,7 +163,12 @@ button:active{transform:scale(.97)}
 .sheetbox{min-width:0}
 /* privacy / licence open inside the app, so the back button returns to where he was */
 #legal .sheetbox{height:88vh;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;padding:12px 12px 16px}
-.legalframe{flex:1 1 auto;width:100%;min-height:0;border:0;border-radius:16px;background:#08080f;margin:8px 0}
+.legalbody{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin:8px 0}
+.legalframe{flex:1 1 auto;width:100%;min-height:0;border:0;border-radius:16px;background:#08080f;margin:0}
+.legalwait{flex:1 1 auto;display:flex;align-items:center;justify-content:center;color:#8b90a8;font-size:13px}
+.legalfail{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:18px 12px}
+.legalft{font-size:15px;font-weight:700;color:#fff}
+.legalfd{font-size:12.5px;color:#9aa0bd;line-height:1.9;max-width:430px}
 /* update progress inside the popup */
 .upbar2{height:8px;border-radius:6px;background:#1b1b28;overflow:hidden;margin:12px 0 6px}
 .upfill{height:100%;background:linear-gradient(90deg,#7c6bff,#5b46ff);border-radius:6px;transition:width .2s}
@@ -178,7 +183,7 @@ button:active{transform:scale(.97)}
 .abouttxt{display:block;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.9;margin-top:10px}
 .about .wabtn{display:block;width:100%;max-width:100%;box-sizing:border-box;margin:12px 0 0;padding:13px 14px;line-height:1.5;text-align:center;border-radius:12px;font-size:13.5px}
 .about .wabtn + .wabtn{margin-top:10px}
-.about .aboutlink{display:block;margin-top:14px;white-space:normal}
+.about .aboutlink{display:block;width:max-content;max-width:100%;margin:8px auto 0;white-space:normal;text-align:center}
 .about .cright{margin-top:14px;line-height:1.7;white-space:normal;overflow-wrap:anywhere}
 </style>
 <style>
@@ -320,19 +325,55 @@ function maybeAskNotifApp(){
 }
 
 /* ---------- privacy and licence, opened inside the app ---------- */
+function legalTitle(kind){ return (kind === "license") ? "مصادر البيانات والترخيص" : "سياسة الخصوصية"; }
 function openLegal(kind){
   legalKind = kind;
-  const title = (kind === "license") ? "مصادر البيانات والترخيص" : "سياسة الخصوصية";
-  const src = (kind === "license") ? "./license.html" : "./privacy.html";
+  const title = legalTitle(kind);
   let el = document.getElementById("legal");
   if(!el){ el = document.createElement("div"); el.id = "legal"; el.className = "sheet"; document.body.appendChild(el); }
   el.innerHTML = '<div class="sheetbox">' +
     '<div class="sheettop"><b>' + title + '</b><button class="xbtn" onclick="closeLegal()">✕</button></div>' +
-    '<iframe class="legalframe" src="' + src + '?t=' + Date.now() + '" title="' + title + '"></iframe>' +
+    '<div id="legalbody" class="legalbody"></div>' +
     '<div class="srow"><button class="ghost" onclick="closeLegal()">رجوع للتطبيق</button></div>' +
     '</div>';
   el.style.display = "flex";
   requestAnimationFrame(function(){ el.classList.add("show"); });
+  loadLegal(kind);
+}
+/* the page is fetched first and drawn inside the sheet, so a page that is
+   missing from the APK shows a plain Arabic note instead of the browser's
+   "net::ERR_..." error page */
+function loadLegal(kind){
+  const box = document.getElementById("legalbody");
+  if(!box) return;
+  const title = legalTitle(kind);
+  const src = (kind === "license") ? "./license.html" : "./privacy.html";
+  box.innerHTML = '<div class="legalwait">بنجهّز الصفحة…</div>';
+  let ctrl = null;
+  try{ if(window.AbortController) ctrl = new AbortController(); }catch(e){}
+  const timer = setTimeout(function(){ if(ctrl){ try{ ctrl.abort(); }catch(e){} } }, 9000);
+  const opts = {cache:"no-store"};
+  if(ctrl) opts.signal = ctrl.signal;
+  fetch(src + "?t=" + Date.now(), opts).then(function(r){
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    return r.text();
+  }).then(function(html){
+    clearTimeout(timer);
+    if(!html || html.length < 120) throw new Error("empty");
+    const f = document.createElement("iframe");
+    f.className = "legalframe";
+    f.setAttribute("title", title);
+    box.innerHTML = "";
+    box.appendChild(f);
+    try{ f.srcdoc = html; }catch(e){ f.src = src + "?t=" + Date.now(); }
+  }).catch(function(){
+    clearTimeout(timer);
+    box.innerHTML = '<div class="legalfail">' +
+      '<div class="legalft">الصفحة دي مش موجودة جوه التطبيق</div>' +
+      '<div class="legalfd">«' + title + '» مش متضمنة في النسخة اللي عندك. نزّل آخر نسخة من التطبيق (الإعدادات ← التحديثات ← تحقق) وجرّب تاني.</div>' +
+      '<button class="ghost" onclick="loadLegal(\'' + kind + '\')">حاول تاني</button>' +
+      '</div>';
+  });
 }
 function closeLegal(){
   const el = document.getElementById("legal"); if(!el) return;
@@ -986,12 +1027,17 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.0.0";
-const BUILD = 20;
+const VERSION = "1.1.0";
+const BUILD = 21;
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
+  {v:"1.1.0", b:21, d:"28 ديسمبر 2026", items:[
+    "«مصادر البيانات والترخيص» بقت تفتح جوه التطبيق وتتحمّل صح، ومفيش صفحة خطأ من المتصفح تاني",
+    "لو أي صفحة من صفحات الترخيص أو الخصوصية ناقصة في النسخة، بتظهرلك رسالة عربي واضحة بدل خطأ net::ERR",
+    "لينك «مصادر البيانات والترخيص» اتنقل وبقى في النص تحت زرار «سياسة الخصوصية» مباشرة"
+  ]},
   {v:"1.0.0", b:19, d:"28 ديسمبر 2026", items:[
     "الإصدار الأول من English Daily: كلمات وجمل ومراجعة واختبار وقاموس",
     "لما تخرج من التطبيق وترجع، هتلاقيه واقف مكان ما سيبته",
@@ -1485,7 +1531,7 @@ setTimeout(checkWhatsNew, 3000);
 </script>
 <div class="foot"><span>م/ إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
 <div id="sheet" class="sheet"></div>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=38",{updateViaCache:"none"});});}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=39",{updateViaCache:"none"});});}</script>
 <script>
 /* ---------- update popup, permissions, notifications ---------- */
 const META_CACHE = "eng-meta-v1";
