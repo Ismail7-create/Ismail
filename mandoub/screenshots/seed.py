@@ -101,8 +101,10 @@ SEED = """(function(){
   function press(sel, keys){ keys.forEach(function(k){
       var b = document.querySelector(sel + ' [data-k="' + k + '"]'); if (b) b.click(); }); }
   function run(){
+    // tap the start screen instead of hiding it by hand: if its handler is
+    // missing the shot shows the splash and the breakage is visible
     var sp = document.getElementById('splash');
-    if (sp) sp.style.display = 'none';
+    if (sp) sp.click();
     if (shot === 'ocr') {
       document.getElementById('tab-add').click();
       setTimeout(function(){
