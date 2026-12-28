@@ -11,7 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "app", "src", "main", "assets")
 OUT = sys.argv[1] if len(sys.argv) > 1 else "/tmp/mandoub-shots"
 
-TODAY = datetime.date(2026, 12, 28)
+TODAY = datetime.date.today()
 PEOPLE = ["أحمد سيد", "محمد عبد الله", "هدى فتحي", "مصطفى كامل", "سارة إبراهيم",
           "عمرو حسن", "نادية رشاد", "خالد فؤاد", "إيمان صابر", "طارق منصور",
           "ياسمين علي", "حسن الشريف", "مروة أنور", "شريف عادل", "سمير جابر",
@@ -26,13 +26,18 @@ def iso(d):
 orders, expenses = [], []
 
 
-def order(day, wb, who, amount, pay="cash", delivered=True, note=""):
-    orders.append({
+def order(day, wb, who, amount, pay="cash", delivered=True, note="", cash=None, fawry=None):
+    o = {
         "id": "o%d%s" % (day.day, wb), "date": iso(day), "waybill": str(wb),
         "customer": who, "amount": amount, "pay": pay, "delivered": delivered,
         "note": note,
         "ts": int(datetime.datetime(day.year, day.month, day.day, 9, 0).timestamp()) + len(orders) * 60,
-    })
+    }
+    if cash is not None:
+        o["cash"] = cash
+    if fawry is not None:
+        o["fawry"] = fawry
+    orders.append(o)
 
 
 def expense(day, amount, cat, note):
@@ -48,10 +53,15 @@ wb = 45231
 today_people = PEOPLE[:14]
 for i, who in enumerate(today_people):
     amount = [1950, 1040, 3600, 780, 2750, 1520, 960, 1800, 1390, 3250, 2120, 1280, 2640, 3070][i]
-    order(TODAY, wb, who, amount,
-          "fawry" if i in (2, 4) else "cash",
-          i != 9,
-          "العميل طلب التأجيل لبعد العصر" if i == 9 else "")
+    if i == 6:
+        order(TODAY, wb, who, amount, "split", True, "دفع جزء كاش وجزء على الماكينة",
+              cash=820, fawry=amount - 820)
+        orders[-1]["ts"] += 100000  # يبان أول واحد في القايمة في السكرين شوت
+    else:
+        order(TODAY, wb, who, amount,
+              "fawry" if i in (2, 4) else "cash",
+              i != 9,
+              "العميل طلب التأجيل لبعد العصر" if i == 9 else "")
     wb += 1
 # the last order of the day carries a photo, so the top card shows the thumbnail
 orders[-1]["photo"] = "demo.jpg"
@@ -164,6 +174,37 @@ SEED = """(function(){
                  'زرار تنزيل حقيقي جوه التطبيق بشريط تقدّم وبعدها تثبيت',
                  'إصلاح سطر "فيه نسخة جديدة" بقى تحته زرار تنزيل'],
           apk:'https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.2.6/Mandoub-1.2.6.apk'});
+      }, 200);
+    } else if (shot === 'split') {
+      setTimeout(function () {
+        document.getElementById('tab-add').click();
+        setTimeout(function () {
+          document.getElementById('f-waybill').value = '45231';
+          document.getElementById('f-customer').value = 'أحمد سيد';
+          press('#keypad', ['1','2','5','0']);
+          setTimeout(function () {
+            var b = document.querySelector('#pay-seg [data-pay="split"]'); if (b) b.click();
+            setTimeout(function () {
+              var c = document.getElementById('f-cash');
+              c.value = '750';
+              c.dispatchEvent(new Event('input', { bubbles: true }));
+              setTimeout(function () {
+                var body = document.querySelector('#order-sheet .sheet-body');
+                if (body) body.scrollTop = 0;
+              }, 420);
+            }, 60);
+          }, 80);
+        }, 140);
+      }, 80);
+    } else if (shot === 'splitrow') {
+      setTimeout(function () {
+        var rows = document.querySelectorAll('#order-list [data-order]');
+        for (var i = 0; i < rows.length; i++) {
+          if (rows[i].textContent.indexOf('كاش + فوري') >= 0) {
+            rows[i].scrollIntoView({ block: 'center' });
+            break;
+          }
+        }
       }, 200);
     } else if (shot === 'yesterday') {
       setTimeout(function () { document.getElementById('prev-day').click(); }, 120);
