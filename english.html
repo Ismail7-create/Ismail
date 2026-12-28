@@ -32,113 +32,182 @@ audio{width:100%;max-width:470px;margin-top:12px;display:none}
 .hint{font-size:12px;color:#5c6178;margin-top:16px;text-align:center;max-width:470px;line-height:1.8}
 .fin{width:100%;max-width:470px;text-align:center;padding:26px;background:#111119;border:1px solid #23232f;border-radius:24px}
 .fin h2{margin:0 0 10px;color:#8b7cff}
+.tabs{width:100%;max-width:470px;display:flex;gap:8px;margin-bottom:14px}
+.tabs button{padding:10px 0;border-radius:12px;font-size:14px;background:#12121c;border:1px solid #23232f;color:#8b90a8}
+.tabs button.on{background:#6d5cff;border-color:#6d5cff;color:#fff}
+.sent{font-size:21px;font-weight:600;color:#fff;line-height:1.7;direction:ltr;text-align:left}
 </style>
 </head>
 <body>
 <header><span id="pos">—</span><span id="score">—</span></header>
 <div class="sub" id="sub">—</div>
 <div class="bar"><i id="fill"></i></div>
+<div class="tabs"><button id="tabW" class="on" onclick="setMode('w')">كلمات</button><button id="tabS" onclick="setMode('s')">جمل</button></div>
 <div id="wrap"></div>
 <div class="result" id="result"></div>
 <audio id="audio" controls></audio>
 <div class="hint" id="hint">🔊 اسمع ← 🎧 اختبر نطقك (بيسمعك ويقولك لو غلطت) ← 🎙 سجّل نفسك ← ✅ لو عرفتها.</div>
 <script>
 const BANK = [["package", "طرد", "📦", "The package arrived this morning."], ["deliver", "يوصّل", "🚚", "I deliver the orders to the customers."], ["delivery", "توصيل", "📬", "The delivery is late today."], ["receipt", "إيصال", "🧾", "Please keep the receipt."], ["payment", "دفع", "💵", "The customer paid cash."], ["address", "عنوان", "🏠", "What is the address?"], ["customer", "عميل", "🧍", "The customer is waiting for the order."], ["order", "طلب", "📦", "I have ten orders today."], ["invoice", "فاتورة", "📄", "Send me the invoice."], ["branch", "فرع", "🏢", "I work in the Obour branch."], ["manager", "مدير", "👔", "The manager will call you."], ["shift", "وردية", "🕐", "My shift starts at eight."], ["salary", "راتب", "💰", "The salary is paid every month."], ["confirm", "يأكّد", "✅", "Please confirm the order."], ["sign", "يوقّع", "✍️", "Sign here, please."], ["weight", "وزن", "⚖️", "What is the weight of the box?"], ["note", "ملاحظة", "📝", "Write a note on the paper."], ["traffic", "زحمة", "🚦", "The traffic is very bad today."], ["location", "مكان", "📍", "Send me your location."], ["return", "يرجّع", "🔁", "He wants to return the item."], ["delay", "تأخير", "⏰", "There is a delay on the road."], ["arrive", "يوصل", "🛬", "We arrive at nine."], ["collect", "يحصّل", "💳", "I collect the money from the customer."], ["cash", "نقدي", "💶", "Do you pay cash or card?"], ["change", "يغيّر", "🔧", "Change the plan."], ["price", "سعر", "🏷️", "What is the price?"], ["discount", "خصم", "🔻", "Is there a discount?"], ["warehouse", "مخزن", "🏭", "The boxes are in the warehouse."], ["driver", "سواق", "🚗", "The driver is waiting outside."], ["list", "قائمة", "📋", "Check the list again."], ["morning", "صباح", "🌅", "I start work in the morning."], ["evening", "مساء", "🌆", "I come home in the evening."], ["breakfast", "فطار", "🍳", "I eat breakfast at seven."], ["lunch", "غدا", "🍽️", "We have lunch together."], ["dinner", "عشا", "🍲", "Dinner is at eight."], ["water", "ماء", "💧", "I need water."], ["bread", "عيش", "🍞", "Buy some bread, please."], ["tea", "شاي", "☕", "A cup of tea, please."], ["coffee", "قهوة", "🥤", "I drink coffee every morning."], ["hungry", "جعان", "🍽️", "I am very hungry."], ["tired", "تعبان", "😴", "I am tired today."], ["sleep", "ينام", "🛏️", "I sleep at eleven."], ["wake up", "يصحى", "⏰", "I wake up early."], ["work", "شغل", "💼", "I go to work at seven."], ["home", "بيت", "🏠", "I am at home now."], ["family", "عيلة", "👨‍👩‍👦", "I live with my family."], ["friend", "صاحب", "🤝", "He is my friend."], ["neighbor", "جار", "🏘️", "My neighbor is kind."], ["market", "سوق", "🛒", "I go to the market."], ["shop", "محل", "🏪", "The shop is closed."], ["money", "فلوس", "💸", "I need money for the bus."], ["cheap", "رخيص", "🏷️", "This one is cheap."], ["expensive", "غالي", "💎", "That phone is expensive."], ["buy", "يشتري", "🛍️", "I want to buy this."], ["sell", "يبيع", "🤲", "They sell bread here."], ["borrow", "يستلف", "📥", "Can I borrow your pen?"], ["lend", "يسلّف", "📤", "Can you lend me a pen?"], ["need", "محتاج", "❗", "I need help."], ["want", "عايز", "💭", "I want to learn English."], ["help", "يساعد", "🆘", "Can you help me?"], ["computer", "كمبيوتر", "💻", "My computer is old."], ["phone", "تليفون", "📱", "My phone battery is low."], ["screen", "شاشة", "🖥️", "The screen is broken."], ["keyboard", "كيبورد", "⌨️", "The keyboard does not work."], ["battery", "بطارية", "🔋", "Charge the battery."], ["charger", "شاحن", "🔌", "I lost my charger."], ["network", "شبكة", "📶", "There is no network here."], ["internet", "إنترنت", "🌐", "The internet is slow."], ["password", "كلمة سر", "🔑", "I forgot my password."], ["account", "حساب", "👤", "Create a new account."], ["download", "تنزيل", "⬇️", "Download the file."], ["upload", "رفع", "⬆️", "Upload the video."], ["file", "ملف", "📁", "Open this file."], ["folder", "مجلد", "📂", "Put it in the folder."], ["install", "تثبيت", "⚙️", "Install the app."], ["update", "تحديث", "🔄", "There is a new update."], ["error", "خطأ", "❌", "I got an error."], ["server", "سيرفر", "🖧", "The server is down."], ["program", "برنامج", "⌨️", "This program is useful."], ["code", "كود", "👨‍💻", "I write code on my phone."], ["save", "يحفظ", "💾", "Save your work."], ["delete", "يمسح", "🗑️", "Delete the old files."], ["search", "بحث", "🔍", "Search on Google."], ["click", "ضغط", "🖱️", "Click the button."], ["link", "رابط", "🔗", "Send me the link."], ["website", "موقع", "🌍", "This website is fast."], ["backup", "نسخة احتياطية", "🛡️", "Make a backup."], ["secure", "آمن", "🔒", "The connection is secure."], ["user", "مستخدم", "🧑", "Enter your username."], ["data", "بيانات", "📊", "I lost my data."], ["go", "يروح", "🚶", "I go to work now."], ["come", "يجي", "🔙", "Come here, please."], ["take", "ياخد", "✋", "Take this box."], ["give", "يدّي", "🎁", "Give me the receipt."], ["make", "يعمل", "🛠️", "I make videos."], ["find", "يلاقي", "🔎", "I cannot find my phone."], ["open", "يفتح", "🔓", "Open the door."], ["close", "يقفل", "🔐", "Close the window."], ["start", "يبدأ", "▶️", "Start the lesson."], ["finish", "يخلّص", "🏁", "I finish at five."], ["wait", "يستنى", "⏳", "Wait a minute."], ["ask", "يسأل", "❓", "Ask the customer."], ["answer", "يرد", "💬", "Answer the phone."], ["call", "يتصل", "📞", "Call me later."], ["send", "يبعت", "📤", "Send the message."], ["receive", "يستقبل", "📥", "I received the order."], ["learn", "يتعلم", "📚", "I learn English every day."], ["teach", "يعلّم", "🧑‍🏫", "Teach me this word."], ["try", "يحاول", "🎯", "Try again."], ["practice", "يتدرب", "🔁", "Practice every day."], ["remember", "يفتكر", "🧠", "I remember your name."], ["forget", "ينسى", "💭", "I forgot the word."], ["understand", "يفهم", "💡", "I understand now."], ["explain", "يشرح", "🗣️", "Explain it to me."], ["choose", "يختار", "🔀", "Choose one."], ["keep", "يحتفظ", "📌", "Keep the receipt."], ["leave", "يسيب", "🚪", "I leave at six."], ["meet", "يقابل", "👋", "Nice to meet you."], ["agree", "يوافق", "🤝", "Do you agree?"], ["today", "النهارده", "📅", "Today is Monday."], ["tomorrow", "بكرة", "➡️", "I will call you tomorrow."], ["yesterday", "إمبارح", "⬅️", "I saw him yesterday."], ["now", "دلوقتي", "⏱️", "I am busy now."], ["later", "بعدين", "⏭️", "I will do it later."], ["early", "بدري", "🌄", "I wake up early."], ["late", "متأخر", "🌙", "Sorry, I am late."], ["week", "أسبوع", "📆", "See you next week."], ["month", "شهر", "🗓️", "This month is busy."], ["year", "سنة", "📅", "Happy new year."], ["happy", "مبسوط", "😊", "I am happy today."], ["sad", "زعلان", "😔", "Why are you sad?"], ["angry", "غضبان", "😠", "The customer is angry."], ["afraid", "خايف", "😨", "Do not be afraid."], ["sure", "متأكد", "✔️", "Are you sure?"], ["maybe", "يمكن", "🤔", "Maybe tomorrow."], ["important", "مهم", "⭐", "This is important."], ["difficult", "صعب", "🧱", "English is not difficult."], ["easy", "سهل", "🍃", "This lesson is easy."], ["ready", "جاهز", "🏁", "Are you ready?"], ["be", "يكون", "", ""], ["have", "يملك", "", ""], ["do", "يفعل", "", ""], ["say", "يقول", "", ""], ["get", "يحصل على", "", ""], ["know", "يعرف", "", ""], ["think", "يفكر", "", ""], ["see", "يرى", "", ""], ["look", "ينظر", "", ""], ["use", "يستخدم", "", ""], ["tell", "يخبر", "", ""], ["feel", "يشعر", "", ""], ["become", "يصبح", "", ""], ["put", "يضع", "", ""], ["mean", "يعني", "", ""], ["let", "يسمح", "", ""], ["begin", "يبدأ", "", ""], ["seem", "يبدو", "", ""], ["talk", "يتكلم", "", ""], ["turn", "يلف", "", ""], ["show", "يعرض", "", ""], ["hear", "يسمع", "", ""], ["play", "يلعب", "", ""], ["run", "يجري", "", ""], ["move", "يتحرك", "", ""], ["like", "يحب", "", ""], ["live", "يعيش", "", ""], ["believe", "يصدق", "", ""], ["hold", "يمسك", "", ""], ["bring", "يجيب", "", ""], ["happen", "يحدث", "", ""], ["write", "يكتب", "", ""], ["provide", "يوفر", "", ""], ["sit", "يقعد", "", ""], ["stand", "يقف", "", ""], ["lose", "يخسر", "", ""], ["pay", "يدفع", "", ""], ["include", "يشمل", "", ""], ["continue", "يكمل", "", ""], ["lead", "يقود", "", ""], ["watch", "يتفرج", "", ""], ["follow", "يتبع", "", ""], ["stop", "يتوقف", "", ""], ["create", "ينشئ", "", ""], ["speak", "يتكلم", "", ""], ["read", "يقرأ", "", ""], ["spend", "يصرف", "", ""], ["grow", "يكبر", "", ""], ["walk", "يمشي", "", ""], ["win", "يكسب", "", ""], ["offer", "يعرض", "", ""], ["love", "يحب بشدة", "", ""], ["consider", "يفكر في", "", ""], ["appear", "يظهر", "", ""], ["serve", "يخدم", "", ""], ["die", "يموت", "", ""], ["expect", "يتوقع", "", ""], ["build", "يبني", "", ""], ["stay", "يفضل", "", ""], ["fall", "يقع", "", ""], ["cut", "يقطع", "", ""], ["reach", "يوصل", "", ""], ["kill", "يقتل", "", ""], ["remain", "يبقى", "", ""], ["suggest", "يقترح", "", ""], ["raise", "يرفع", "", ""], ["pass", "يعدي", "", ""], ["require", "يتطلب", "", ""], ["report", "يبلّغ", "", ""], ["decide", "يقرر", "", ""], ["pull", "يشد", "", ""], ["hope", "يأمل", "", ""], ["develop", "يطور", "", ""], ["carry", "يشيل", "", ""], ["break", "يكسر", "", ""], ["support", "يدعم", "", ""], ["hit", "يضرب", "", ""], ["produce", "ينتج", "", ""], ["eat", "يأكل", "", ""], ["cover", "يغطي", "", ""], ["catch", "يمسك", "", ""], ["draw", "يرسم", "", ""], ["cause", "يسبب", "", ""], ["point", "يشير", "", ""], ["listen", "يسمع بانتباه", "", ""], ["realize", "يدرك", "", ""], ["increase", "يزيد", "", ""], ["reduce", "يقلل", "", ""], ["describe", "يوصف", "", ""], ["drive", "يسوق", "", ""], ["wear", "يلبس", "", ""], ["wish", "يتمنى", "", ""], ["throw", "يرمي", "", ""], ["fill", "يملأ", "", ""], ["push", "يزق", "", ""], ["enter", "يدخل", "", ""], ["share", "يشارك", "", ""], ["join", "ينضم", "", ""], ["add", "يضيف", "", ""], ["check", "يفحص", "", ""], ["plan", "يخطط", "", ""], ["repeat", "يكرر", "", ""], ["prepare", "يجهز", "", ""], ["travel", "يسافر", "", ""], ["visit", "يزور", "", ""], ["invite", "يعزم", "", ""], ["thank", "يشكر", "", ""], ["apologize", "يعتذر", "", ""], ["promise", "يوعد", "", ""], ["allow", "يسمح", "", ""], ["refuse", "يرفض", "", ""], ["accept", "يقبل", "", ""], ["count", "يعد", "", ""], ["measure", "يقيس", "", ""], ["compare", "يقارن", "", ""], ["correct", "يصحح", "", ""], ["translate", "يترجم", "", ""], ["type", "يكتب على الكيبورد", "", ""], ["print", "يطبع", "", ""], ["stamp", "يختم", "", ""], ["pack", "يحزم", "", ""], ["load", "يشيل", "", ""], ["unload", "يفرغ", "", ""], ["park", "يركن", "", ""], ["hurry", "يستعجل", "", ""], ["cross", "يعدي الشارع", "", ""], ["climb", "يطلع", "", ""], ["drop", "يسقط", "", ""], ["pick", "يلتقط", "", ""], ["lift", "يرفع", "", ""], ["pour", "يصب", "", ""], ["boil", "يغلي", "", ""], ["cook", "يطبخ", "", ""], ["wash", "يغسل", "", ""], ["clean", "ينظف", "", ""], ["sweep", "يكنس", "", ""], ["iron", "يكوي", "", ""], ["repair", "يصلح", "", ""], ["fix", "يصلح", "", ""], ["copy", "ينسخ", "", ""], ["paste", "يلصق", "", ""], ["reply", "يرد", "", ""], ["charge", "يشحن", "", ""], ["connect", "يوصل", "", ""], ["lock", "يقفل", "", ""], ["unlock", "يفتح", "", ""], ["hide", "يخفي", "", ""], ["wake", "يصحى", "", ""], ["rest", "يرتاح", "", ""], ["smile", "يبتسم", "", ""], ["cry", "يعيط", "", ""], ["laugh", "يضحك", "", ""], ["shout", "يصوت", "", ""], ["whisper", "يهمس", "", ""], ["sing", "يغني", "", ""], ["dance", "يرقص", "", ""], ["swim", "يعوم", "", ""], ["fly", "يطير", "", ""], ["ride", "يركب", "", ""], ["drive back", "يرجع بالسواقة", "", ""], ["hurry up", "استعجل", "", ""], ["give up", "يستسلم", "", ""], ["look for", "يدور على", "", ""], ["find out", "يكتشف", "", ""], ["turn on", "يشغل", "", ""], ["turn off", "يقفل", "", ""], ["put on", "يلبس", "", ""], ["take off", "يقلع", "", ""], ["get up", "يقوم", "", ""], ["sit down", "يقعد", "", ""], ["come back", "يرجع", "", ""], ["go out", "يخرج", "", ""], ["grow up", "يكبر", "", ""], ["man", "راجل", "", ""], ["woman", "ست", "", ""], ["boy", "ولد", "", ""], ["girl", "بنت", "", ""], ["child", "طفل", "", ""], ["baby", "طفل صغير", "", ""], ["father", "أب", "", ""], ["mother", "أم", "", ""], ["brother", "أخ", "", ""], ["sister", "أخت", "", ""], ["son", "ابن", "", ""], ["daughter", "بنت (ابنة)", "", ""], ["uncle", "عم/خال", "", ""], ["aunt", "عمة/خالة", "", ""], ["cousin", "ابن عم", "", ""], ["grandfather", "جد", "", ""], ["grandmother", "جدة", "", ""], ["husband", "جوز", "", ""], ["wife", "مرات", "", ""], ["people", "ناس", "", ""], ["person", "شخص", "", ""], ["name", "اسم", "", ""], ["age", "سن", "", ""], ["house", "منزل", "", ""], ["room", "أوضة", "", ""], ["kitchen", "مطبخ", "", ""], ["bathroom", "حمام", "", ""], ["door", "باب", "", ""], ["window", "شباك", "", ""], ["wall", "حيطة", "", ""], ["floor", "أرضية", "", ""], ["roof", "سطح", "", ""], ["key", "مفتاح", "", ""], ["bed", "سرير", "", ""], ["chair", "كرسي", "", ""], ["table", "ترابيزة", "", ""], ["sofa", "كنبة", "", ""], ["carpet", "سجادة", "", ""], ["mirror", "مراية", "", ""], ["lamp", "لمبة", "", ""], ["fan", "مروحة", "", ""], ["air conditioner", "تكييف", "", ""], ["fridge", "تلاجة", "", ""], ["oven", "فرن", "", ""], ["stove", "بوتاجاز", "", ""], ["plate", "طبق", "", ""], ["cup", "كوباية", "", ""], ["glass", "كوباية (زجاج)", "", ""], ["spoon", "معلقة", "", ""], ["fork", "شوكة", "", ""], ["knife", "سكينة", "", ""], ["bottle", "إزازة", "", ""], ["pot", "حلة", "", ""], ["towel", "فوطة", "", ""], ["soap", "صابون", "", ""], ["toothbrush", "فرشاة سنان", "", ""], ["clothes", "هدوم", "", ""], ["shirt", "قميص", "", ""], ["t-shirt", "تي شيرت", "", ""], ["pants", "بنطلون", "", ""], ["trousers", "بنطلون", "", ""], ["shoes", "جزمة", "", ""], ["socks", "شرابات", "", ""], ["jacket", "جاكيت", "", ""], ["coat", "بالطو", "", ""], ["hat", "طاقية", "", ""], ["cap", "كاب", "", ""], ["bag", "شنطة", "", ""], ["ring", "خاتم", "", ""], ["cost", "تكلفة", "", ""], ["bill", "فاتورة", "", ""], ["card", "كارت", "", ""], ["bank", "بنك", "", ""], ["store", "متجر", "", ""], ["mall", "مول", "", ""], ["restaurant", "مطعم", "", ""], ["cafe", "كافيه", "", ""], ["hotel", "فندق", "", ""], ["hospital", "مستشفى", "", ""], ["pharmacy", "صيدلية", "", ""], ["doctor", "دكتور", "", ""], ["nurse", "ممرضة", "", ""], ["medicine", "دوا", "", ""], ["pain", "وجع", "", ""], ["head", "راس", "", ""], ["hair", "شعر", "", ""], ["eye", "عين", "", ""], ["ear", "ودن", "", ""], ["nose", "مناخير", "", ""], ["mouth", "بؤ", "", ""], ["tooth", "سنة", "", ""], ["hand", "إيد", "", ""], ["arm", "دراع", "", ""], ["leg", "رجل", "", ""], ["foot", "قدم", "", ""], ["finger", "صبع", "", ""], ["back", "ضهر", "", ""], ["stomach", "بطن", "", ""], ["heart", "قلب", "", ""], ["skin", "جلد", "", ""], ["body", "جسم", "", ""], ["food", "أكل", "", ""], ["rice", "رز", "", ""], ["meat", "لحمة", "", ""], ["chicken", "فراخ", "", ""], ["fish", "سمك", "", ""], ["egg", "بيضة", "", ""], ["milk", "لبن", "", ""], ["cheese", "جبنة", "", ""], ["sugar", "سكر", "", ""], ["salt", "ملح", "", ""], ["oil", "زيت", "", ""], ["juice", "عصير", "", ""], ["fruit", "فاكهة", "", ""], ["apple", "تفاحة", "", ""], ["banana", "موز", "", ""], ["orange", "برتقان", "", ""], ["vegetable", "خضار", "", ""], ["potato", "بطاطس", "", ""], ["tomato", "طماطم", "", ""], ["onion", "بصل", "", ""], ["garlic", "توم", "", ""], ["salad", "سلطة", "", ""], ["soup", "شوربة", "", ""], ["sandwich", "ساندوتش", "", ""], ["meal", "وجبة", "", ""], ["snack", "سناكس", "", ""], ["hunger", "جوع", "", ""], ["thirst", "عطش", "", ""], ["school", "مدرسة", "", ""], ["student", "طالب", "", ""], ["teacher", "مدرس", "", ""], ["lesson", "درس", "", ""], ["book", "كتاب", "", ""], ["page", "صفحة", "", ""], ["pen", "قلم", "", ""], ["pencil", "قلم رصاص", "", ""], ["paper", "ورقة", "", ""], ["notebook", "كشكول", "", ""], ["exam", "امتحان", "", ""], ["homework", "واجب", "", ""], ["class", "فصل", "", ""], ["word", "كلمة", "", ""], ["sentence", "جملة", "", ""], ["question", "سؤال", "", ""], ["idea", "فكرة", "", ""], ["story", "قصة", "", ""], ["news", "أخبار", "", ""], ["game", "لعبة", "", ""], ["music", "موسيقى", "", ""], ["movie", "فيلم", "", ""], ["photo", "صورة", "", ""], ["video", "فيديو", "", ""], ["picture", "صورة", "", ""], ["color", "لون", "", ""], ["red", "أحمر", "", ""], ["blue", "أزرق", "", ""], ["green", "أخضر", "", ""], ["yellow", "أصفر", "", ""], ["white", "أبيض", "", ""], ["black", "أسود", "", ""], ["big", "كبير", "", ""], ["small", "صغير", "", ""], ["long", "طويل", "", ""], ["short", "قصير", "", ""], ["new", "جديد", "", ""], ["old", "قديم", "", ""], ["good", "كويس", "", ""], ["bad", "وحش", "", ""], ["hot", "سخن", "", ""], ["cold", "بارد", "", ""], ["fast", "سريع", "", ""], ["slow", "بطيء", "", ""], ["hard", "صعب", "", ""], ["dirty", "وسخ", "", ""], ["full", "مليان", "", ""], ["empty", "فاضي", "", ""], ["closed", "مقفول", "", ""], ["heavy", "تقيل", "", ""], ["light", "خفيف", "", ""], ["right", "صح", "", ""], ["wrong", "غلط", "", ""], ["true", "صحيح", "", ""], ["false", "غلط", "", ""], ["same", "زي بعض", "", ""], ["different", "مختلف", "", ""], ["busy", "مشغول", "", ""], ["free", "فاضي", "", ""], ["safe", "آمن", "", ""], ["dangerous", "خطير", "", ""], ["beautiful", "جميل", "", ""], ["ugly", "وحش المنظر", "", ""], ["rich", "غني", "", ""], ["poor", "فقير", "", ""], ["strong", "قوي", "", ""], ["weak", "ضعيف", "", ""], ["sick", "عيان", "", ""], ["healthy", "صحيح", "", ""], ["surprised", "متفاجئ", "", ""], ["proud", "فخور", "", ""], ["lucky", "محظوظ", "", ""], ["sorry", "آسف", "", ""], ["fine", "كويس", "", ""], ["okay", "تمام", "", ""], ["job", "وظيفة", "", ""], ["office", "مكتب", "", ""], ["company", "شركة", "", ""], ["boss", "مدير", "", ""], ["employee", "موظف", "", ""], ["worker", "عامل", "", ""], ["client", "عميل", "", ""], ["box", "كرتونة", "", ""], ["holiday", "إجازة", "", ""], ["meeting", "اجتماع", "", ""], ["email", "إيميل", "", ""], ["message", "رسالة", "", ""], ["number", "رقم", "", ""], ["street", "شارع", "", ""], ["building", "عمارة", "", ""], ["apartment", "شقة", "", ""], ["area", "منطقة", "", ""], ["city", "مدينة", "", ""], ["village", "قرية", "", ""], ["country", "بلد", "", ""], ["road", "طريق", "", ""], ["bridge", "كوبري", "", ""], ["station", "محطة", "", ""], ["bus", "أتوبيس", "", ""], ["car", "عربية", "", ""], ["truck", "عربية نقل", "", ""], ["van", "فان", "", ""], ["bike", "عجلة", "", ""], ["motorcycle", "موتوسيكل", "", ""], ["train", "قطر", "", ""], ["plane", "طيارة", "", ""], ["boat", "مركب", "", ""], ["ticket", "تذكرة", "", ""], ["passenger", "راكب", "", ""], ["seat", "كرسي", "", ""], ["trip", "رحلة", "", ""], ["way", "طريق", "", ""], ["distance", "مسافة", "", ""], ["speed", "سرعة", "", ""], ["corner", "ناصية", "", ""], ["entrance", "مدخل", "", ""], ["exit", "مخرج", "", ""], ["gate", "بوابة", "", ""], ["map", "خريطة", "", ""], ["laptop", "لابتوب", "", ""], ["mouse", "ماوس", "", ""], ["cable", "كابل", "", ""], ["wifi", "واي فاي", "", ""], ["app", "تطبيق", "", ""], ["software", "سوفتوير", "", ""], ["hardware", "هاردوير", "", ""], ["security", "أمان", "", ""], ["virus", "فيروس", "", ""], ["time", "وقت", "", ""], ["hour", "ساعة", "", ""], ["minute", "دقيقة", "", ""], ["second", "ثانية", "", ""], ["day", "يوم", "", ""], ["noon", "الظهر", "", ""], ["afternoon", "بعد الضهر", "", ""], ["night", "الليل", "", ""], ["midnight", "نص الليل", "", ""], ["always", "دايماً", "", ""], ["never", "عمره ما", "", ""], ["sometimes", "أحياناً", "", ""], ["often", "كتير", "", ""], ["usually", "عادةً", "", ""], ["soon", "قريب", "", ""], ["already", "خلاص", "", ""], ["still", "لسه", "", ""], ["again", "تاني", "", ""], ["one", "واحد", "", ""], ["two", "اتنين", "", ""], ["three", "تلاتة", "", ""], ["four", "أربعة", "", ""], ["five", "خمسة", "", ""], ["six", "ستة", "", ""], ["seven", "سبعة", "", ""], ["eight", "تمانية", "", ""], ["nine", "تسعة", "", ""], ["ten", "عشرة", "", ""], ["twenty", "عشرين", "", ""], ["fifty", "خمسين", "", ""], ["hundred", "مية", "", ""], ["thousand", "ألف", "", ""], ["million", "مليون", "", ""], ["half", "نص", "", ""], ["quarter", "ربع", "", ""], ["all", "كل", "", ""], ["some", "بعض", "", ""], ["many", "كتير", "", ""], ["few", "قليل", "", ""], ["more", "أكتر", "", ""], ["less", "أقل", "", ""], ["enough", "كفاية", "", ""], ["nothing", "ولا حاجة", "", ""], ["everything", "كل حاجة", "", ""], ["something", "حاجة", "", ""], ["someone", "حد", "", ""], ["everyone", "كل الناس", "", ""], ["nobody", "محدش", "", ""], ["here", "هنا", "", ""], ["there", "هناك", "", ""], ["near", "قريب", "", ""], ["far", "بعيد", "", ""], ["inside", "جوه", "", ""], ["outside", "بره", "", ""], ["up", "فوق", "", ""], ["down", "تحت", "", ""], ["front", "قدام", "", ""], ["left", "شمال", "", ""], ["between", "بين", "", ""], ["with", "مع", "", ""], ["without", "من غير", "", ""], ["before", "قبل", "", ""], ["after", "بعد", "", ""], ["because", "عشان", "", ""], ["but", "بس", "", ""], ["also", "كمان", "", ""], ["please", "لو سمحت", "", ""], ["thanks", "شكراً", "", ""], ["welcome", "أهلاً", "", ""], ["hello", "أهلاً", "", ""], ["goodbye", "مع السلامة", "", ""], ["yes", "أيوه", "", ""], ["no", "لأ", "", ""], ["sun", "شمس", "", ""], ["moon", "قمر", "", ""], ["star", "نجمة", "", ""], ["sky", "سما", "", ""], ["cloud", "سحابة", "", ""], ["rain", "مطر", "", ""], ["wind", "ريح", "", ""], ["snow", "تلج", "", ""], ["storm", "عاصفة", "", ""], ["weather", "جو", "", ""], ["heat", "حر", "", ""], ["fire", "نار", "", ""], ["smoke", "دخان", "", ""], ["ground", "أرض", "", ""], ["sand", "رمل", "", ""], ["rock", "صخرة", "", ""], ["mountain", "جبل", "", ""], ["hill", "تلة", "", ""], ["sea", "بحر", "", ""], ["river", "نهر", "", ""], ["lake", "بحيرة", "", ""], ["island", "جزيرة", "", ""], ["desert", "صحراء", "", ""], ["forest", "غابة", "", ""], ["tree", "شجرة", "", ""], ["leaf", "ورقة شجر", "", ""], ["flower", "زهرة", "", ""], ["grass", "نجيلة", "", ""], ["plant", "نبات", "", ""], ["seed", "بذرة", "", ""], ["animal", "حيوان", "", ""], ["dog", "كلب", "", ""], ["cat", "قطة", "", ""], ["horse", "حصان", "", ""], ["cow", "بقرة", "", ""], ["sheep", "خروف", "", ""], ["goat", "عنزة", "", ""], ["camel", "جمل", "", ""], ["donkey", "حمار", "", ""], ["bird", "عصفور", "", ""], ["insect", "حشرة", "", ""], ["mosquito", "ناموسة", "", ""], ["ant", "نملة", "", ""], ["bee", "نحلة", "", ""], ["snake", "تعبان", "", ""], ["lion", "أسد", "", ""], ["tiger", "نمر", "", ""], ["elephant", "فيل", "", ""], ["monkey", "قرد", "", ""], ["sunrise", "الشروق", "", ""], ["sunset", "الغروب", "", ""], ["shadow", "ظل", "", ""], ["dark", "ضلمة", "", ""], ["sound", "صوت", "", ""], ["noise", "دوشة", "", ""], ["silence", "سكوت", "", ""], ["voice", "صوت بشري", "", ""], ["language", "لغة", "", ""], ["word letter", "حرف", "", ""], ["letter", "خطاب", "", ""], ["line", "خط", "", ""], ["circle", "دايرة", "", ""], ["square", "مربع", "", ""], ["shape", "شكل", "", ""], ["size", "مقاس", "", ""], ["length", "طول", "", ""], ["width", "عرض", "", ""], ["depth", "عمق", "", ""], ["math", "حساب", "", ""], ["problem", "مشكلة", "", ""], ["solution", "حل", "", ""], ["reason", "سبب", "", ""], ["result", "نتيجة", "", ""], ["chance", "فرصة", "", ""], ["choice", "اختيار", "", ""], ["mistake", "غلطة", "", ""], ["example", "مثال", "", ""], ["rule", "قاعدة", "", ""], ["law", "قانون", "", ""], ["rights", "حقوق", "", ""], ["duty", "واجب", "", ""], ["task", "مهمة", "", ""], ["goal", "هدف", "", ""], ["step", "خطوة", "", ""], ["success", "نجاح", "", ""], ["failure", "فشل", "", ""], ["effort", "مجهود", "", ""], ["moment", "لحظة", "", ""], ["past", "ماضي", "", ""], ["present", "حاضر", "", ""], ["future", "مستقبل", "", ""], ["life", "حياة", "", ""], ["death", "موت", "", ""], ["health", "صحة", "", ""], ["mind", "عقل", "", ""], ["thought", "فكرة", "", ""], ["memory", "ذاكرة", "", ""], ["dream", "حلم", "", ""], ["fear", "خوف", "", ""], ["joy", "فرحة", "", ""], ["sadness", "حزن", "", ""], ["anger", "غضب", "", ""], ["patience", "صبر", "", ""], ["respect", "احترام", "", ""], ["trust", "ثقة", "", ""], ["honesty", "أمانة", "", ""], ["kindness", "لطف", "", ""], ["peace", "سلام", "", ""], ["war", "حرب", "", ""], ["freedom", "حرية", "", ""], ["justice", "عدل", "", ""], ["advice", "نصيحة", "", ""], ["opinion", "رأي", "", ""], ["truth", "حقيقة", "", ""], ["lie", "كذب", "", ""], ["secret", "سر", "", ""], ["information", "معلومة", "", ""], ["knowledge", "معرفة", "", ""], ["experience", "خبرة", "", ""], ["skill", "مهارة", "", ""], ["talent", "موهبة", "", ""], ["training", "تدريب", "", ""], ["course", "كورس", "", ""], ["certificate", "شهادة", "", ""], ["degree", "شهادة جامعية", "", ""], ["interview", "مقابلة", "", ""], ["application", "طلب تقديم", "", ""], ["resume", "سيرة ذاتية", "", ""], ["contract", "عقد", "", ""], ["department", "قسم", "", ""], ["team", "فريق", "", ""], ["partner", "شريك", "", ""], ["leader", "قائد", "", ""], ["staff", "طاقم", "", ""], ["complaint", "شكوى", "", ""], ["feedback", "تقييم", "", ""], ["quality", "جودة", "", ""], ["quantity", "كمية", "", ""], ["product", "منتج", "", ""], ["service", "خدمة", "", ""], ["supply", "توريد", "", ""], ["stock", "مخزون", "", ""], ["storage", "تخزين", "", ""], ["factory", "مصنع", "", ""], ["machine", "ماكينة", "", ""], ["tool", "أداة", "", ""], ["equipment", "معدات", "", ""], ["engine", "محرك", "", ""], ["wheel", "عجلة", "", ""], ["brake", "فرامل", "", ""], ["fuel", "بنزين", "", ""], ["tire", "كاوتش", "", ""], ["license", "رخصة", "", ""], ["insurance", "تأمين", "", ""], ["accident", "حادثة", "", ""], ["police", "شرطة", "", ""], ["ambulance", "إسعاف", "", ""], ["court", "محكمة", "", ""], ["judge", "قاضي", "", ""], ["witness", "شاهد", "", ""], ["document", "مستند", "", ""], ["form", "استمارة", "", ""], ["seal", "ختم", "", ""], ["signature", "توقيع", "", ""], ["original", "أصل", "", ""], ["translation", "ترجمة", "", ""], ["date", "تاريخ", "", ""], ["deadline", "آخر ميعاد", "", ""], ["appointment", "ميعاد", "", ""], ["schedule", "جدول", "", ""], ["calendar", "تقويم", "", ""], ["memo", "مذكرة", "", ""], ["summary", "ملخص", "", ""], ["detail", "تفصيل", "", ""], ["case", "حالة", "", ""], ["option", "اختيار", "", ""], ["alternative", "بديل", "", ""], ["tax", "ضريبة", "", ""], ["total", "الإجمالي", "", ""], ["credit", "آجل", "", ""], ["debt", "دين", "", ""], ["loan", "قرض", "", ""], ["saving", "توفير", "", ""], ["budget", "ميزانية", "", ""], ["expense", "مصروف", "", ""], ["income", "دخل", "", ""], ["profit", "ربح", "", ""], ["loss", "خسارة", "", ""], ["value", "قيمة", "", ""], ["about", "عن", "", ""], ["above", "فوق", "", ""], ["across", "عبر", "", ""], ["act", "يتصرف", "", ""], ["action", "فعل", "", ""], ["adult", "بالغ", "", ""], ["afraid of", "خايف من", "", ""], ["afternoon time", "بعد الضهر", "", ""], ["age old", "عمر", "", ""], ["agree with", "يوافق على", "", ""], ["ahead", "قدام", "", ""], ["air", "هوا", "", ""], ["alive", "حي", "", ""], ["alone", "لوحده", "", ""], ["along", "على طول", "", ""], ["already done", "خلاص", "", ""], ["angry with", "غضبان من", "", ""], ["another", "تاني", "", ""], ["answer phone", "يرد على التليفون", "", ""], ["any", "أي", "", ""], ["anyone", "أي حد", "", ""], ["anything", "أي حاجة", "", ""], ["apart", "منفصل", "", ""], ["appointment time", "ميعاد", "", ""], ["around", "حوالي", "", ""], ["arrive at", "يوصل إلى", "", ""], ["ask for", "يطلب", "", ""], ["asleep", "نايم", "", ""], ["attention", "انتباه", "", ""], ["available", "متاح", "", ""], ["average", "متوسط", "", ""], ["avoid", "يتجنب", "", ""], ["awake", "صاحي", "", ""], ["away", "بعيد", "", ""], ["back again", "يرجع", "", ""], ["badly", "بشكل وحش", "", ""], ["balance", "رصيد", "", ""], ["basket", "سلة", "", ""], ["beach", "شاطئ", "", ""], ["beat", "يهزم", "", ""], ["beauty", "جمال", "", ""], ["bedroom", "أوضة نوم", "", ""], ["behave", "يتصرف", "", ""], ["behind", "ورا", "", ""], ["belong", "ينتمي", "", ""], ["below", "تحت", "", ""], ["belt", "حزام", "", ""], ["bench", "دكة", "", ""], ["beside", "جنب", "", ""], ["better", "أحسن", "", ""], ["beyond", "أبعد من", "", ""], ["bigger", "أكبر", "", ""], ["birth", "ميلاد", "", ""], ["bit", "شوية", "", ""], ["bite", "يعض", "", ""], ["bitter", "مر", "", ""], ["blame", "يلوم", "", ""], ["blank", "فاضي", "", ""], ["blind", "أعمى", "", ""], ["block", "يسد", "", ""], ["blood", "دم", "", ""], ["blow", "ينفخ", "", ""], ["board", "لوح", "", ""], ["boat trip", "رحلة بالمركب", "", ""], ["boil water", "يغلي مياه", "", ""], ["bone", "عظمة", "", ""], ["book room", "يحجز", "", ""], ["border", "حدود", "", ""], ["boring", "ممل", "", ""], ["born", "اتولد", "", ""], ["borrow money", "يستلف فلوس", "", ""], ["both", "الاتنين", "", ""], ["bottom", "قاع", "", ""], ["bowl", "سلطانية", "", ""], ["brain", "مخ", "", ""], ["branch office", "فرع", "", ""], ["brave", "شجاع", "", ""], ["breath", "نفس", "", ""], ["brick", "طوبة", "", ""], ["bright", "منير", "", ""], ["bring back", "يرجع حاجة", "", ""], ["broken", "مكسور", "", ""], ["brother in law", "نسيب", "", ""], ["brush", "فرشاة", "", ""], ["bucket", "سطل", "", ""], ["burn", "يحرق", "", ""], ["bury", "يدفن", "", ""], ["business", "تجارة", "", ""], ["button", "زرار", "", ""], ["buyer", "مشتري", "", ""], ["calm", "هادي", "", ""], ["camera", "كاميرا", "", ""], ["camp", "معسكر", "", ""], ["can", "يقدر", "", ""], ["cancel", "يلغي", "", ""], ["candle", "شمعة", "", ""], ["capable", "قادر", "", ""], ["capital", "عاصمة", "", ""], ["care", "يهتم", "", ""], ["careful", "حريص", "", ""], ["carpet floor", "سجادة", "", ""], ["carry bag", "يشيل شنطة", "", ""], ["case box", "علبة", "", ""], ["catch bus", "يلحق الأتوبيس", "", ""], ["ceiling", "سقف", "", ""], ["cell phone", "موبايل", "", ""], ["center", "مركز", "", ""], ["century", "قرن", "", ""], ["certain", "متأكد", "", ""], ["chain", "سلسلة", "", ""], ["challenge", "تحدي", "", ""], ["change clothes", "يغير هدوم", "", ""], ["character", "شخصية", "", ""], ["cheap price", "رخيص", "", ""], ["cheerful", "مرح", "", ""], ["chest", "صدر", "", ""], ["chief", "رئيس", "", ""], ["child kid", "طفل", "", ""], ["chin", "دقن", "", ""], ["chocolate", "شوكولاتة", "", ""], ["church", "كنيسة", "", ""], ["mosque", "جامع", "", ""], ["cinema", "سينما", "", ""], ["clean room", "ينظف أوضة", "", ""], ["clear", "واضح", "", ""], ["clever", "شاطر", "", ""], ["climb up", "يطلع", "", ""], ["clock", "ساعة حيطة", "", ""], ["cloth", "قماش", "", ""], ["clothes shop", "محل هدوم", "", ""], ["club", "نادي", "", ""], ["coast", "ساحل", "", ""], ["coin", "عملة", "", ""], ["cold water", "مياه باردة", "", ""], ["collect money", "يحصّل فلوس", "", ""], ["college", "كلية", "", ""], ["comfortable", "مريح", "", ""], ["common", "شائع", "", ""], ["community", "مجتمع", "", ""], ["complete", "يكمل", "", ""], ["computer screen", "شاشة كمبيوتر", "", ""], ["condition", "حالة", "", ""], ["confused", "مشوش", "", ""], ["congratulations", "مبروك", "", ""], ["connection", "اتصال", "", ""], ["contact", "يتواصل", "", ""], ["container", "حاوية", "", ""], ["content", "محتوى", "", ""], ["control", "يتحكم", "", ""], ["conversation", "محادثة", "", ""], ["cook food", "يطبخ", "", ""], ["cool", "بارد شوية", "", ""], ["corner street", "ناصية", "", ""], ["correct answer", "إجابة صح", "", ""], ["cost money", "يكلف", "", ""], ["cotton", "قطن", "", ""], ["cough", "كحة", "", ""], ["count money", "يعد فلوس", "", ""], ["country side", "ريف", "", ""], ["couple", "اتنين (زوجين)", "", ""], ["courage", "شجاعة", "", ""], ["cousin family", "ابن عم", "", ""], ["cover box", "يغطي", "", ""], ["crazy", "مجنون", "", ""], ["cream", "كريمة", "", ""], ["credit card", "كارت ائتمان", "", ""], ["crowd", "زحمة ناس", "", ""], ["cry loud", "يعيط بصوت", "", ""], ["culture", "ثقافة", "", ""], ["cup tea", "كوباية شاي", "", ""], ["cure", "علاج", "", ""], ["curious", "فضولي", "", ""], ["customer service agent", "موظف خدمة عملاء", "", ""], ["cut hair", "يقص شعر", "", ""], ["daily", "يومي", "", ""], ["damage", "ضرر", "", ""], ["dance party", "حفلة رقص", "", ""], ["danger", "خطر", "", ""], ["dark room", "أوضة ضلمة", "", ""], ["date day", "تاريخ", "", ""], ["daughter family", "بنت", "", ""], ["day off", "يوم راحة", "", ""], ["deal", "اتفاق", "", ""], ["dear", "عزيزي", "", ""], ["decide to", "يقرر", "", ""], ["deep", "عميق", "", ""], ["deliver order", "يوصّل طلب", "", ""], ["dentist", "دكتور سنان", "", ""], ["depend", "يعتمد", "", ""], ["describe place", "يوصف مكان", "", ""], ["desert road", "طريق صحراوي", "", ""], ["design", "تصميم", "", ""], ["desk", "مكتب (تختة)", "", ""], ["dessert", "حلويات", "", ""], ["destroy", "يدمر", "", ""], ["detail small", "تفصيل", "", ""], ["develop app", "يطور تطبيق", "", ""], ["dictionary", "قاموس", "", ""], ["die young", "يموت صغير", "", ""], ["diet", "نظام أكل", "", ""], ["difference", "فرق", "", ""], ["dinner time", "وقت العشا", "", ""], ["direct", "مباشر", "", ""], ["direction", "اتجاه", "", ""], ["dirty hands", "إيدين وسخة", "", ""], ["disagree", "يختلف", "", ""], ["disappear", "يختفي", "", ""], ["discover", "يكتشف", "", ""], ["discuss", "يناقش", "", ""], ["disease", "مرض", "", ""], ["dish", "طبق", "", ""], ["distance far", "مسافة", "", ""], ["divide", "يقسم", "", ""], ["divorced", "مطلق", "", ""], ["dizzy", "دايخ", "", ""], ["doctor clinic", "عيادة", "", ""], ["door key", "مفتاح الباب", "", ""], ["double", "دبل", "", ""], ["doubt", "شك", "", ""], ["downstairs", "تحت", "", ""], ["draw picture", "يرسم", "", ""], ["dream night", "حلم", "", ""], ["dress", "فستان", "", ""], ["drink", "يشرب", "", ""], ["drive car", "يسوق", "", ""], ["drop box", "يسقط", "", ""], ["drug", "دوا/مخدر", "", ""], ["dry", "ناشف", "", ""], ["during", "خلال", "", ""], ["dust", "تراب", "", ""], ["duty work", "شغل واجب", "", ""], ["each", "كل واحد", "", ""], ["ear pain", "وجع ودن", "", ""], ["early morning", "الصبح بدري", "", ""], ["earn", "يكسب", "", ""], ["earth world", "العالم", "", ""], ["easily", "بسهولة", "", ""], ["eat out", "ياكل بره", "", ""], ["edge", "حرف", "", ""], ["education", "تعليم", "", ""], ["effect", "تأثير", "", ""], ["egg food", "بيضة", "", ""], ["either", "أي من الاتنين", "", ""], ["electric", "كهربائي", "", ""], ["electricity", "كهربا", "", ""], ["else", "تاني", "", ""], ["emergency", "طارئ", "", ""], ["empty box", "علبة فاضية", "", ""], ["end", "نهاية", "", ""], ["enemy", "عدو", "", ""], ["energy", "طاقة", "", ""], ["engine car", "محرك عربية", "", ""], ["engineer", "مهندس", "", ""], ["enjoy", "يستمتع", "", ""], ["enough money", "فلوس كفاية", "", ""], ["enter room", "يدخل أوضة", "", ""], ["entire", "كامل", "", ""], ["equal", "يساوي", "", ""], ["equipment tool", "معدات", "", ""], ["escape", "يهرب", "", ""], ["especially", "خصوصاً", "", ""], ["even", "حتى", "", ""], ["event", "حدث", "", ""], ["ever", "أبداً", "", ""], ["every", "كل", "", ""], ["exact", "مظبوط", "", ""], ["exam test", "امتحان", "", ""], ["except", "ما عدا", "", ""], ["exchange", "يبدل", "", ""], ["excited", "متحمس", "", ""], ["excuse", "عذر", "", ""], ["exercise", "تمرين", "", ""], ["expect visit", "يتوقع", "", ""], ["expensive car", "عربية غالية", "", ""], ["experience work", "خبرة", "", ""], ["explain rule", "يشرح قاعدة", "", ""], ["express", "سريع", "", ""], ["extra", "زيادة", "", ""], ["eye doctor", "دكتور عيون", "", ""], ["face", "وش", "", ""], ["fact", "حقيقة", "", ""], ["factory worker", "عامل مصنع", "", ""], ["fail", "يفشل", "", ""], ["fair", "عدل", "", ""], ["fall down", "يقع", "", ""], ["family name", "اسم العيلة", "", ""], ["famous", "مشهور", "", ""], ["far away", "بعيد", "", ""], ["farm", "مزرعة", "", ""], ["fast car", "عربية سريعة", "", ""], ["fat", "تخين", "", ""], ["fault", "غلط", "", ""], ["favorite", "المفضل", "", ""], ["fear god", "خوف", "", ""], ["feel good", "يحس كويس", "", ""], ["few days", "أيام قليلة", "", ""], ["field", "أرض/مجال", "", ""], ["fight", "يتخانق", "", ""], ["figure", "رقم/شكل", "", ""], ["fill form", "يملأ استمارة", "", ""], ["film", "فيلم", "", ""], ["final", "نهائي", "", ""], ["find job", "يلاقي شغل", "", ""], ["finger hand", "صبع", "", ""], ["finish work", "يخلص شغل", "", ""], ["fire man", "مطافي", "", ""], ["first", "أول", "", ""], ["fit", "يظبط", "", ""], ["fix car", "يصلح عربية", "", ""], ["flag", "علم", "", ""], ["flat", "شقة", "", ""], ["flight", "رحلة طيران", "", ""], ["floor ground", "أرضية", "", ""], ["flower pot", "أصيص", "", ""], ["fly plane", "يطير", "", ""], ["follow road", "يمشي ورا", "", ""], ["food order", "طلب أكل", "", ""], ["foot leg", "قدم", "", ""], ["for example", "مثلاً", "", ""], ["force", "قوة", "", ""], ["foreign", "أجنبي", "", ""], ["forest tree", "غابة", "", ""], ["forget name", "ينسى اسم", "", ""], ["form paper", "استمارة", "", ""], ["forward", "لقدام", "", ""], ["free time", "وقت فاضي", "", ""], ["fresh", "طازة", "", ""], ["friend close", "صاحب قريب", "", ""], ["frighten", "يخوف", "", ""], ["front door", "باب قدامي", "", ""], ["fruit juice", "عصير فاكهة", "", ""], ["full time", "دوام كامل", "", ""], ["fun", "متعة", "", ""], ["funny", "مضحك", "", ""], ["future plan", "خطة مستقبل", "", ""]];
-const KEY = "eng_known_v2";
+const SENT = [["I deliver the orders to the customers every morning.", "أوصّل الطلبات للعملاء كل صباح."], ["The package is in the car now.", "الطرد في العربية دلوقتي."], ["Please sign here and write the date.", "لو سمحت وقّع هنا واكتب التاريخ."], ["I collect the money and give a receipt.", "أحصّل الفلوس وأدّي إيصال."], ["The customer wants to change the address.", "العميل عايز يغيّر العنوان."], ["My shift starts at eight in the morning.", "ورديتي بتبدأ الساعة ٨ الصبح."], ["The traffic was very bad today.", "الزحمة كانت صعبة جداً النهارده."], ["I will arrive in about twenty minutes.", "هأوصل في حدود ٢٠ دقيقة."], ["Can you confirm the order, please?", "ممكن تأكّد الطلب لو سمحت؟"], ["There is a delay on the road.", "في تأخير على الطريق."], ["The boxes are in the warehouse.", "الكراتين في المخزن."], ["What is the price of this item?", "سعر الحاجة دي كام؟"], ["Do you pay cash or by card?", "هتدفع كاش ولا بالكارت؟"], ["I need the invoice before I pay.", "محتاج الفاتورة قبل ما أدفع."], ["The manager will call you later.", "المدير هيكلمك بعدين."], ["I work in the Obour branch.", "أنا بشتغل في فرع العبور."], ["He wants to return the item tomorrow.", "عايز يرجّع الحاجة بكره."], ["The weight of the box is ten kilos.", "وزن الكرتونة ١٠ كيلو."], ["Send me your location, please.", "ابعتلي مكانك لو سمحت."], ["I am on my way to the customer.", "أنا في الطريق للعميل."], ["Please keep the receipt with you.", "خلي الإيصال معاك لو سمحت."], ["I start work early and finish late.", "ببدأ الشغل بدري وبخلص متأخر."], ["My family is waiting for me at home.", "عيلتي مستنياني في البيت."], ["We have lunch together every Friday.", "بنتغدا مع بعض كل جمعة."], ["I drink tea after dinner.", "بشرب شاي بعد العشا."], ["I wake up before the sun.", "بصحى قبل الشمس."], ["I am tired today, but I am fine.", "أنا تعبان النهارده بس كويس."], ["The shop is closed on Sunday.", "المحل مقفول يوم الحد."], ["This phone is too expensive for me.", "الموبايل ده غالي عليّا."], ["I want to buy a cheap car.", "عايز أشتري عربية رخيصة."], ["Can I borrow your pen for a minute?", "ممكن أستلف القلم بتاعك دقيقة؟"], ["I am learning English every day.", "بتعلم إنجليزي كل يوم."], ["I speak a little English.", "بتكلم إنجليزي شوية."], ["Please speak slowly, I am learning.", "اتكلم بالراحة لو سمحت، أنا بتعلم."], ["What does this word mean?", "الكلمة دي معناها إيه؟"], ["How do you say this in English?", "بتقول دي بالإنجليزي إزاي؟"], ["I did not understand, can you repeat?", "مفهمتش، ممكن تعيد؟"], ["Thank you for your help, my friend.", "شكراً على مساعدتك يا صاحبي."], ["I will call you when I arrive.", "هكلمك لما أوصل."], ["Have a good day, see you tomorrow.", "يوم سعيد، أشوفك بكره."]];
+const KEY = "eng_known_v3";
+const OLDKEY = "eng_known_v2";
+const SKEY = "eng_sent_v3";
 const PER_DAY = 12;
-let known = new Set(JSON.parse(localStorage.getItem(KEY) || "[]"));
+const SENT_PER = 5;
+let mode = "w";
+let known = new Set(JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLDKEY) || "[]"));
+let sentDone = +(localStorage.getItem(SKEY) || 0);
 let today = [], idx = 0, mediaRec = null, chunks = [], recording = false, listening = false, recog = null;
 const $ = id => document.getElementById(id);
+const esc = t => t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 
-function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
-function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function dstr(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
-function pick(){
-  const unknown = BANK.filter(c => !known.has(c[0].toLowerCase()));
-  const r = rng(hash(dstr()));
-  const arr = unknown.slice();
-  for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));const t=arr[i];arr[i]=arr[j];arr[j]=t;}
-  let set = arr.slice(0, PER_DAY);
-  if(set.length < PER_DAY){
-    const rev = BANK.filter(c => known.has(c[0].toLowerCase())).slice(0, PER_DAY-set.length);
-    set = set.concat(rev);
-  }
-  today = set; idx = 0;
+function stageNo(){ return Math.floor(known.size / PER_DAY) + 1; }
+function unknownWords(){ return BANK.filter(c => !known.has(c[0].toLowerCase())); }
+function pick(){ today = unknownWords().slice(0, PER_DAY); idx = 0; }
+function moreWords(){ pick(); render(); }
+function pickSent(){ today = SENT.slice(sentDone, sentDone + SENT_PER); idx = 0; }
+
+function setMode(m){
+  mode = m;
+  $("tabW").className = (m === "w") ? "on" : "";
+  $("tabS").className = (m === "s") ? "on" : "";
+  $("result").style.display = "none";
+  if(m === "w"){ pick(); } else { pickSent(); }
+  render();
 }
-function render(){
-  if(today.length === 0){ $("wrap").innerHTML = '<div class="fin"><h2>خلصت كل الكلمات</h2><p>عرفت '+BANK.length+' كلمة. تحب نبدأ من الأول؟</p><button class="pri" onclick="resetAll()">ابدأ من جديد</button></div>'; $("pos").textContent=""; $("score").textContent=""; $("sub").textContent=""; $("fill").style.width="100%"; $("result").style.display="none"; return; }
+
+function render(){ if(mode === "w"){ renderWord(); } else { renderSent(); } }
+
+function renderWord(){
+  $("result").style.display = "none";
+  if(today.length === 0){
+    const left = BANK.length - known.size;
+    if(left > 0){
+      $("wrap").innerHTML = '<div class="fin"><h2>خلصت مرحلة ' + Math.max(1, stageNo() - 1) + ' ✅</h2><p>عرفت ' + known.size + ' من ' + BANK.length + ' كلمة — باقي ' + left + '.</p><button class="pri" onclick="moreWords()">كمّل ' + PER_DAY + ' كلمة كمان</button></div>';
+    } else {
+      $("wrap").innerHTML = '<div class="fin"><h2>خلّصت كل الكلمات 🎉</h2><p>عرفت ' + BANK.length + ' كلمة كاملة.</p><button class="pri" onclick="resetAll()">ابدأ من الأول</button></div>';
+    }
+    $("pos").innerHTML = ""; $("score").innerHTML = "";
+    $("sub").textContent = ""; $("fill").style.width = "100%";
+    return;
+  }
   if(idx >= today.length){ idx = today.length - 1; }
   const c = today[idx];
-  const pic = c[2] ? '<div class="pic">'+c[2]+'</div>' : '';
-  const ex = c[3] ? '<div class="ex">'+c[3]+'</div>' : '';
-  $("wrap").innerHTML = '<div class="card">'+pic+'<div class="word">'+c[0]+'</div><div class="meaning">'+c[1]+'</div>'+ex+'</div>'+
-   '<div class="row"><button onclick="speak(false)">🔊 اسمع</button><button onclick="speak(true)">🐢 بطيء</button></div>'+
-   '<div class="row"><button class="listen" id="lisBtn" onclick="listen()">🎧 اختبر نطقي</button><button class="rec" id="recBtn" onclick="toggleRec()">🎙 سجّل</button></div>'+
+  const pic = c[2] ? '<div class="pic">' + c[2] + '</div>' : '';
+  const ex  = c[3] ? '<div class="ex">' + esc(c[3]) + '</div>' : '';
+  $("wrap").innerHTML = '<div class="card">' + pic + '<div class="word">' + esc(c[0]) + '</div><div class="meaning">' + c[1] + '</div>' + ex + '</div>' +
+   '<div class="row"><button onclick="speak(false)">🔊 اسمع</button><button onclick="speak(true)">🐢 بطيء</button></div>' +
+   '<div class="row"><button class="listen" id="lisBtn" onclick="listen()">🎧 اختبر نطقي</button><button class="rec" id="recBtn" onclick="toggleRec()">🎙 سجّل</button></div>' +
    '<div class="row"><button onclick="mark()">✅ عرفتها</button><button class="pri" onclick="next()">التالي ←</button></div>';
-  $("pos").textContent = (idx+1)+" من "+today.length;
-  $("score").textContent = "عرفت "+known.size+" من "+BANK.length;
-  $("sub").textContent = "كلمات النهارده — " + new Date().toLocaleDateString("ar-EG");
-  $("fill").style.width = ((idx+1)/today.length*100)+"%";
-  $("audio").style.display="none";
-  $("result").style.display="none";
+  $("pos").innerHTML = '<span dir="ltr">' + (idx + 1) + ' / ' + today.length + '</span>';
+  $("score").innerHTML = '<span dir="ltr">' + known.size + ' / ' + BANK.length + '</span>';
+  $("sub").textContent = "المرحلة " + stageNo() + " — كلمات النهارده";
+  $("fill").style.width = ((idx + 1) / today.length * 100) + "%";
+  $("audio").style.display = "none";
+  $("hint").textContent = "🔊 اسمع ← 🎧 اختبر نطقك ← 🎙 سجّل نفسك ← ✅ لو عرفتها.";
 }
+
+function renderSent(){
+  $("result").style.display = "none";
+  const total = SENT.length;
+  if(today.length === 0 || sentDone >= total){
+    $("wrap").innerHTML = '<div class="fin"><h2>خلصت الجمل النهارده ✅</h2><p>خلصت ' + Math.min(sentDone, total) + ' من ' + total + ' جملة.</p><button class="pri" onclick="moreSent()">كمّل ' + SENT_PER + ' جمل كمان</button></div>';
+    $("pos").innerHTML = ""; $("score").innerHTML = "";
+    $("sub").textContent = ""; $("fill").style.width = "100%";
+    return;
+  }
+  if(idx >= today.length){ idx = today.length - 1; }
+  const x = today[idx];
+  $("wrap").innerHTML = '<div class="card"><div class="sent">' + esc(x[0]) + '</div><div class="meaning">' + x[1] + '</div></div>' +
+   '<div class="row"><button onclick="speakSent(false)">🔊 اسمع</button><button onclick="speakSent(true)">🐢 بطيء</button></div>' +
+   '<div class="row"><button class="listen" id="lisBtn" onclick="listen()">🎧 اختبر نطقي</button><button class="rec" id="recBtn" onclick="toggleRec()">🎙 سجّل</button></div>' +
+   '<div class="row"><button class="pri" onclick="nextSent()">التالي ←</button></div>';
+  $("pos").innerHTML = '<span dir="ltr">' + (idx + 1) + ' / ' + today.length + '</span>';
+  $("score").innerHTML = '<span dir="ltr">' + Math.min(sentDone + idx, total) + ' / ' + total + '</span>';
+  $("sub").textContent = "تسميع جمل — ركّز على النطق";
+  $("fill").style.width = ((idx + 1) / today.length * 100) + "%";
+  $("audio").style.display = "none";
+  $("hint").textContent = "اسمع الجملة، بعدين اضغط 🎧 وكرّرها. لازم تنطق أغلب الكلمات صح.";
+}
+
+function moreSent(){ sentDone = Math.min(sentDone + today.length, SENT.length); localStorage.setItem(SKEY, sentDone); pickSent(); render(); }
+function nextSent(){
+  if(idx < today.length - 1){ idx++; }
+  else { sentDone = Math.min(sentDone + today.length, SENT.length); localStorage.setItem(SKEY, sentDone); pickSent(); }
+  render();
+}
+
 function bestVoice(){
   const vs = speechSynthesis.getVoices();
   let v = vs.find(x => x.lang === "en-US" && /Google|Samsung|Microsoft|Natural/i.test(x.name));
   if(!v) v = vs.find(x => x.lang && x.lang.toLowerCase().startsWith("en"));
   return v || null;
 }
+function say(text, slow){
+  const v = bestVoice();
+  const a = new SpeechSynthesisUtterance(text);
+  a.lang = "en-US"; a.rate = slow ? 0.6 : 0.85; a.pitch = 1; a.volume = 1;
+  if(v) a.voice = v;
+  speechSynthesis.speak(a);
+}
 function speak(slow){
   if(!window.speechSynthesis) return;
   speechSynthesis.cancel();
   const c = today[idx];
-  const v = bestVoice();
-  const a = new SpeechSynthesisUtterance(c[0]);
-  a.lang="en-US"; a.rate = slow ? 0.55 : 0.8; a.pitch=1; a.volume=1; if(v) a.voice=v;
-  speechSynthesis.speak(a);
-  if(c[3]){
-    const b = new SpeechSynthesisUtterance(c[3]);
-    b.lang="en-US"; b.rate = slow ? 0.6 : 0.85; b.volume=1; if(v) b.voice=v;
-    speechSynthesis.speak(b);
-  }
+  say(c[0], slow);
+  if(c[3]) setTimeout(function(){ say(c[3], slow); }, slow ? 1500 : 1100);
 }
-function next(){ if(idx < today.length-1){ idx++; render(); } }
+function speakSent(slow){
+  if(!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  say(today[idx][0], slow);
+}
+function next(){ if(idx < today.length - 1){ idx++; render(); } }
 function mark(){
   known.add(today[idx][0].toLowerCase());
-  localStorage.setItem(KEY, JSON.stringify([...known]));
-  if(idx < today.length-1){ idx++; render(); } else { today = []; render(); }
+  localStorage.setItem(KEY, JSON.stringify(Array.from(known)));
+  if(idx < today.length - 1){ idx++; render(); } else { today = []; render(); }
 }
-function resetAll(){ known = new Set(); localStorage.setItem(KEY,"[]"); pick(); render(); }
-function norm(s){ return s.toLowerCase().replace(/[^a-z0-9' ]/g," ").replace(/\s+/g," ").trim(); }
-function lev(a,b){
-  const m=a.length,n=b.length; const d=[];
-  for(let i=0;i<=m;i++) d[i]=[i];
-  for(let j=0;j<=n;j++) d[0][j]=j;
-  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++)
-    d[i][j]=Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+function resetAll(){ known = new Set(); localStorage.setItem(KEY, "[]"); pick(); render(); }
+
+function norm(t){ return t.toLowerCase().replace(/[^a-z0-9' ]/g, " ").replace(/\s+/g, " ").trim(); }
+function lev(a, b){
+  const m = a.length, n = b.length, d = [];
+  for(let i = 0; i <= m; i++) d[i] = [i];
+  for(let j = 0; j <= n; j++) d[0][j] = j;
+  for(let i = 1; i <= m; i++) for(let j = 1; j <= n; j++)
+    d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
   return d[m][n];
 }
-function sim(a,b){ if(!a.length&&!b.length) return 1; return 1 - lev(a,b)/Math.max(a.length,b.length); }
-function showResult(ok, heard, target, pct){
+function sim(a, b){ if(!a.length && !b.length) return 1; return 1 - lev(a, b) / Math.max(a.length, b.length); }
+const SKIP = new Set(["the","a","an","to","of","in","on","and","or","is","am","are","was","were","i","my","your","it","at","for","with","do","does","did","be"]);
+function cover(target, heard){
+  const t = norm(target).split(" ").filter(w => w && !SKIP.has(w));
+  const h = new Set(norm(heard).split(" ").filter(Boolean));
+  let hit = 0; const miss = [];
+  for(const w of t){ if(h.has(w)) hit++; else miss.push(w); }
+  return { pct: t.length ? hit / t.length : 0, miss: miss };
+}
+function showResult(ok, html){
   const el = $("result");
   el.className = "result " + (ok ? "ok" : "bad");
   el.style.display = "block";
-  el.innerHTML = ok
-    ? '✅ <b>نطقك صح</b> — ' + pct + '%<br><span style="color:#9fe6bd">سمعت: <b>'+heard+'</b></span>'
-    : '❌ <b>لسه محتاج تمرين</b> — ' + pct + '%<br>سمعت: <b>'+heard+'</b><br>المفروض: <b>'+target+'</b>';
+  el.innerHTML = html;
 }
+
 function listen(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if(!SR){ $("hint").textContent = "المتصفح ده مش بيدعم الاستماع. استخدم Chrome."; return; }
-  if(listening){ try{recog.stop();}catch(e){} return; }
-  const c = today[idx];
-  const target = norm(c[0]);
+  if(listening){ try{ recog.stop(); }catch(e){} return; }
+  const isS = (mode === "s");
+  const target = today[idx][0];
   recog = new SR();
   recog.lang = "en-US"; recog.interimResults = false; recog.maxAlternatives = 3; recog.continuous = false;
   const btn = $("lisBtn");
-  recog.onstart = () => { listening = true; btn.textContent = "⏹ بسمعك..."; };
-  recog.onend = () => { listening = false; if($("lisBtn")) $("lisBtn").textContent = "🎧 اختبر نطقي"; };
-  recog.onerror = (e) => {
+  recog.onstart = function(){ listening = true; if(btn) btn.textContent = "⏹ بسمعك..."; };
+  recog.onend = function(){ listening = false; if($("lisBtn")) $("lisBtn").textContent = "🎧 اختبر نطقي"; };
+  recog.onerror = function(e){
     listening = false;
     if($("lisBtn")) $("lisBtn").textContent = "🎧 اختبر نطقي";
     if(e.error === "no-speech"){ $("hint").textContent = "مسمعتش حاجة. جرّب تاني واتكلم أوضح."; }
@@ -146,35 +215,32 @@ function listen(){
     else if(e.error === "not-allowed"){ $("hint").textContent = "المايك مرفوض. اسمح للمتصفح بالمايك."; }
     else { $("hint").textContent = "حصلت مشكلة في الاستماع: " + e.error; }
   };
-  recog.onresult = (e) => {
+  recog.onresult = function(e){
     const alts = [];
-    for(let i=0;i<e.results[0].length;i++) alts.push(e.results[0][i].transcript);
-    let best = null, bestPct = -1;
-    for(const a of alts){ const p = sim(norm(a), target); if(p > bestPct){ bestPct = p; best = a; } }
-    const pct = Math.round(Math.max(0, bestPct) * 100);
-    showResult(pct >= 80, best.trim(), c[0], pct);
+    for(let i = 0; i < e.results[0].length; i++) alts.push(e.results[0][i].transcript);
+    if(isS){
+      let best = alts[0] || "", bestPct = -1, bestMiss = [];
+      for(const a of alts){ const r = cover(target, a); if(r.pct > bestPct){ bestPct = r.pct; best = a; bestMiss = r.miss; } }
+      const pct = Math.round(Math.max(0, bestPct) * 100);
+      const ok = pct >= 70;
+      showResult(ok,
+        (ok ? '✅ <b>نطقك حلو</b> — ' + pct + '%' : '❌ <b>لسه محتاج تمرين</b> — ' + pct + '%') +
+        '<br>سمعت: <b>' + esc(best.trim()) + '</b>' +
+        (bestMiss.length ? '<br>كلمات ناقصة: <b>' + esc(bestMiss.join(", ")) + '</b>' : ''));
+    } else {
+      const tn = norm(target);
+      let best = alts[0] || "", bestPct = -1;
+      for(const a of alts){ const p = sim(norm(a), tn); if(p > bestPct){ bestPct = p; best = a; } }
+      const pct = Math.round(Math.max(0, bestPct) * 100);
+      const ok = pct >= 80;
+      showResult(ok,
+        (ok ? '✅ <b>نطقك صح</b> — ' + pct + '%' : '❌ <b>لسه محتاج تمرين</b> — ' + pct + '%') +
+        '<br>سمعت: <b>' + esc(best.trim()) + '</b>' + (ok ? '' : '<br>المفروض: <b>' + esc(target) + '</b>'));
+    }
   };
   try{ recog.start(); }catch(err){ listening = false; }
 }
-async function toggleRec(){
-  const btn = $("recBtn");
-  if(recording){ mediaRec.stop(); recording=false; return; }
-  try{
-    const s = await navigator.mediaDevices.getUserMedia({audio:true});
-    chunks = []; mediaRec = new MediaRecorder(s);
-    mediaRec.ondataavailable = e => chunks.push(e.data);
-    mediaRec.onstop = () => {
-      const blob = new Blob(chunks, {type:"audio/webm"});
-      const a = $("audio"); a.src = URL.createObjectURL(blob); a.style.display="block"; a.play();
-      s.getTracks().forEach(t=>t.stop());
-      btn.textContent = "🎙 سجّل"; btn.classList.remove("done");
-    };
-    mediaRec.start(); recording = true;
-    btn.textContent = "⏹ وقف"; btn.classList.add("done");
-  }catch(e){
-    $("hint").textContent = "الميكروفون مش مسموح. افتح الصفحة من لينك https أو من localhost.";
-  }
-}
+
 pick(); render();
 </script>
 </body>
