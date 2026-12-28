@@ -91,6 +91,11 @@ button:active{transform:scale(.97)}
 .abouttxt{font-size:13px;color:#8b90a8;line-height:1.9;margin-top:8px}
 .wabtn{display:inline-block;margin-top:14px;padding:12px 18px;border-radius:14px;background:#16a34a;color:#fff;text-decoration:none;font-size:14px;font-weight:700}
 .ver{font-size:11px;color:#4d5271;margin-top:12px}
+.wnver{margin-top:20px;font-size:15px;font-weight:800;color:#fff}
+.wndate{font-size:11px;color:#6b7190;margin-top:4px}
+.wntag{display:inline-block;font-size:10px;background:linear-gradient(135deg,#7c6bff,#5b46ff);color:#fff;padding:3px 9px;border-radius:8px;margin-inline-start:8px;vertical-align:middle;font-weight:700}
+.wnul{margin:10px 0 0;padding-inline-start:20px}
+.wnul li{font-size:13.5px;color:#c9cde0;line-height:2;margin-bottom:6px}
 .upbar{position:fixed;left:12px;right:12px;top:10px;z-index:105;display:none;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#7c6bff,#5b46ff);color:#fff;font-size:13px;box-shadow:0 12px 30px rgba(109,92,255,.45)}
 .upbar.show{display:flex}
 .upbar span{flex:1;line-height:1.7}
@@ -104,7 +109,7 @@ button:active{transform:scale(.97)}
 </head>
 <body>
 <div id="upbar" class="upbar"></div>
-<div id="splash" class="splash" onclick="hideSplash()"><div class="splashtop">تعلّم الإنجليزية بسهولة</div><div class="splashicon">E</div><div class="splashtitle">English Daily</div><div class="splashsub">كلمات وجمل ومراجعة، كل يوم</div><div class="splashmade">Made by<br><b>Ismail Ahmed</b></div></div>
+<div id="splash" class="splash" onclick="hideSplash()"><div class="splashtop">تعلّم الإنجليزية بسهولة</div><div class="splashicon">E</div><div class="splashtitle">English Daily</div><div class="splashsub">كلمات وجمل ومراجعة، كل يوم</div><div class="splashmade">Made by<br><b>م/ Ismail Ahmed</b></div></div>
 <header><span id="pos">—</span><span id="score">—</span><button class="gear" onclick="openSettings()">⚙</button></header>
 <div class="sub" id="sub">—</div>
 <div class="bar"><i id="fill"></i></div>
@@ -362,8 +367,65 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 let upInfo = null;
+
+/* ---------- what's new ---------- */
+const CHANGELOG = [
+  {v:"1.2.0", d:"28 ديسمبر 2026", items:[
+    "شاشة «الجديد في النسخة» بتوريك كل اللي اتضاف، نسخة بنسخة",
+    "أول ما تفتح نسخة جديدة، الإشعار بيظهر لوحده ويقولك إيه اللي اتغير",
+    "زرار «تحديث» بقى يعرض أهم المميزات الجديدة قبل ما تنزّل",
+    "تقدر تشوف سجل التحديثات كله من الإعدادات في أي وقت",
+    "اسمك بقى «م/ إسماعيل أحمد» في شاشة البداية والإعدادات والفوتر"
+  ]},
+  {v:"1.1.0", d:"28 ديسمبر 2026", items:[
+    "زرار «تحقق من التحديثات» في الإعدادات",
+    "شريط إشعار فوق أول ما يبقى فيه نسخة جديدة",
+    "تحديث بضغطة واحدة من غير ما تخرج من التطبيق",
+    "زرار «اقترح فكرة أو ميزة» يوصلك على واتساب على طول"
+  ]},
+  {v:"1.0.0", d:"27 ديسمبر 2026", items:[
+    "شاشة بداية باسم التطبيق",
+    "إعدادات كاملة: الصوت، عدد الكلمات، حجم الكلمة",
+    "يعمل أوفلاين بالكامل، ويتثبّت على الشاشة الرئيسية",
+    "صفحة «حول» فيها طريقة التواصل"
+  ]}
+];
+function esc2(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function showWhatsNew(onlyVer){
+  let el = document.getElementById("wn");
+  if(!el){ el = document.createElement("div"); el.id = "wn"; el.className = "sheet"; document.body.appendChild(el); }
+  let body = "";
+  const list = onlyVer ? CHANGELOG.filter(function(c){ return c.v === onlyVer; }) : CHANGELOG;
+  if(!list.length){ body = '<div class="shint">مفيش تفاصيل مسجّلة للنسخة دي.</div>'; }
+  list.forEach(function(c, idx){
+    const tag = idx === 0 ? '<span class="wntag">جديد</span>' : '';
+    body += '<div class="wnver">الإصدار ' + esc2(c.v) + tag + '</div>';
+    body += '<div class="wndate">' + esc2(c.d) + '</div>';
+    body += '<ul class="wnul">';
+    c.items.forEach(function(it){ body += '<li>' + esc2(it) + '</li>'; });
+    body += '</ul>';
+  });
+  el.innerHTML = '<div class="sheetbox">' +
+    '<div class="sheettop"><b>الجديد في النسخة</b><button class="xbtn" onclick="closeWhatsNew()">✕</button></div>' +
+    body +
+    '<div class="srow" style="margin-top:18px"><button class="ghost" onclick="closeWhatsNew()">تمام</button></div>' +
+    '</div>';
+  el.style.display = "flex";
+  requestAnimationFrame(function(){ el.classList.add("show"); });
+  try{ localStorage.setItem("eng_seen", VERSION); }catch(e){}
+}
+function closeWhatsNew(){
+  const el = document.getElementById("wn"); if(!el) return;
+  el.classList.remove("show");
+  setTimeout(function(){ el.style.display = "none"; }, 220);
+}
+function checkWhatsNew(){
+  let seen = "";
+  try{ seen = localStorage.getItem("eng_seen") || ""; }catch(e){}
+  if(seen !== VERSION){ setTimeout(function(){ showWhatsNew(VERSION); }, 900); }
+}
 function toast(msg){
   let t = $("toast");
   if(!t){ t = document.createElement("div"); t.id = "toast"; t.className = "toast"; document.body.appendChild(t); }
@@ -378,9 +440,10 @@ function checkUpdate(silent){
 }
 function showUpBar(j){
   const b = $("upbar"); if(!b) return;
-  b.innerHTML = '<span>نسخة جديدة ' + j.version + ' — ' + (j.notes || "تحديثات وتحسينات") + '</span><button onclick="doUpdate()">تحديث</button>';
+  b.innerHTML = '<span><b>نسخة جديدة ' + j.version + '</b><br>' + (j.notes || "تحديثات وتحسينات") + '</span><button onclick="showUpDetails()">التفاصيل</button><button onclick="doUpdate()">تحديث</button>';
   b.classList.add("show");
 }
+function showUpDetails(){ showWhatsNew(); }
 function doUpdate(){
   toast("بنزّل التحديث...");
   const b = $("upbar"); if(b) b.classList.remove("show");
@@ -417,9 +480,10 @@ function openSettings(){
 
     '<div class="sect">التحديثات</div>' +
     '<div class="srow"><span>الإصدار ' + VERSION + '</span><button class="ghost" onclick="checkUpdate(false)">تحقق من التحديثات</button></div>' +
+    '<div class="srow"><span>الجديد في النسخة</span><button class="ghost" onclick="showWhatsNew()">اعرض</button></div>' +
     '<div class="srow"><button class="ghost" onclick="suggestIdea()">اقترح فكرة أو ميزة</button></div>' +
     '<div class="sect">حول</div>' +
-    '<div class="about"><div class="aboutname">إسماعيل أحمد</div>' +
+    '<div class="about"><div class="aboutname">م/ إسماعيل أحمد</div>' +
       '<div class="abouttxt">تطبيق تعلّم إنجليزي عربي الأول، مبني حوالين كلام الشغل والحياة اليومية. بيعمل أوفلاين بالكامل.</div>' +
       '<a class="wabtn" href="https://wa.me/201026458542" target="_blank" rel="noopener">تواصل معايا على واتساب</a>' +
       '<div class="ver">الإصدار ' + VERSION + '</div></div>' +
@@ -541,9 +605,10 @@ function listen(){
 pick(); render();
 setTimeout(hideSplash, 2400);
 setTimeout(function(){ checkUpdate(true); }, 3200);
+setTimeout(checkWhatsNew, 3000);
 </script>
-<div class="foot"><span>إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
+<div class="foot"><span>م/ إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
 <div id="sheet" class="sheet"></div>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=9",{updateViaCache:"none"});});}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=10",{updateViaCache:"none"});});}</script>
 </body>
 </html>
