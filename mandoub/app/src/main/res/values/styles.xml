@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="app_bg">#F3F6F8</color>
+    <color name="app_bar">#FFFFFF</color>
+    <color name="brand_green">#0F7B5A</color>
+    <color name="ic_launcher_background">#0F7B5A</color>
+
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="android:statusBarColor">@color/app_bg</item>
+        <item name="android:navigationBarColor">@color/app_bar</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">@color/brand_green</item>
+        <item name="android:windowDisablePreview">false</item>
+    </style>
+</resources>

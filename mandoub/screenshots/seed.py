@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Builds the throw-away screenshot harness: a copy of the app's assets in a
+temp folder, plus a seed.js that fills localStorage with sample orders and
+jumps to one screen. Nothing here ships inside the APK.
+
+    python3 screenshots/seed.py [outdir]      # default /tmp/mandoub-shots
+"""
+import datetime, json, os, shutil, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ASSETS = os.path.join(HERE, "..", "app", "src", "main", "assets")
+OUT = sys.argv[1] if len(sys.argv) > 1 else "/tmp/mandoub-shots"
+
+TODAY = datetime.date(2026, 12, 28)
+PEOPLE = ["أحمد سيد", "محمد عبد الله", "هدى فتحي", "مصطفى كامل", "سارة إبراهيم",
+          "عمرو حسن", "نادية رشاد", "خالد فؤاد", "إيمان صابر", "طارق منصور",
+          "ياسمين علي", "حسن الشريف", "مروة أنور", "شريف عادل", "سمير جابر",
+          "أميرة لطفي"]
+POOL = [1250, 1450, 980, 2100, 1760, 2340, 890, 1620, 1980, 1150, 2480, 1340, 720, 1890, 2650]
+
+
+def iso(d):
+    return d.isoformat()
+
+
+orders, expenses = [], []
+
+
+def order(day, wb, who, amount, pay="cash", delivered=True, note=""):
+    orders.append({
+        "id": "o%d%s" % (day.day, wb), "date": iso(day), "waybill": str(wb),
+        "customer": who, "amount": amount, "pay": pay, "delivered": delivered,
+        "note": note,
+        "ts": int(datetime.datetime(day.year, day.month, day.day, 9, 0).timestamp()) + len(orders) * 60,
+    })
+
+
+def expense(day, amount, cat, note):
+    expenses.append({
+        "id": "x%d%s%d" % (day.day, cat, amount), "date": iso(day), "amount": amount,
+        "cat": cat, "note": note,
+        "ts": int(datetime.datetime(day.year, day.month, day.day, 8, 0).timestamp()) + len(expenses) * 30,
+    })
+
+
+wb = 45231
+# --- today: a full day, one order still undelivered, two paid on the machine
+today_people = PEOPLE[:14]
+for i, who in enumerate(today_people):
+    amount = [1950, 1040, 3600, 780, 2750, 1520, 960, 1800, 1390, 3250, 2120, 1280, 2640, 3070][i]
+    order(TODAY, wb, who, amount,
+          "fawry" if i in (2, 4) else "cash",
+          i != 9,
+          "العميل طلب التأجيل لبعد العصر" if i == 9 else "")
+    wb += 1
+expense(TODAY, 25, "أكل", "فطار في الطريق")
+expense(TODAY, 20, "مواصلات", "توك توك")
+
+# --- the days before: same kind of volume, so the month screen adds up
+for back in range(1, 8):
+    day = TODAY - datetime.timedelta(days=back)
+    count = 12 + (back % 4)
+    for i in range(count):
+        amount = POOL[(i * 3 + back) % len(POOL)]
+        order(day, wb, PEOPLE[(i + back) % len(PEOPLE)], amount,
+              "fawry" if (i + back) % 5 == 0 else "cash", True)
+        wb += 1
+    expense(day, 35, "أكل", "غدا")
+    if back % 2:
+        expense(day, 20, "مواصلات", "مشوار للفرع")
+    if back == 3:
+        expense(day, 60, "بنزين", "تفويلة صغيرة")
+
+data = {"rate": 4, "orders": orders, "expenses": expenses}
+
+SEED = """(function(){
+  var DATA = %s;
+  try { localStorage.setItem('mandoub.v1', JSON.stringify(DATA)); } catch(e){}
+  var shot = new URLSearchParams(location.search).get('shot') || 'home';
+  function press(sel, keys){ keys.forEach(function(k){
+      var b = document.querySelector(sel + ' [data-k="' + k + '"]'); if (b) b.click(); }); }
+  function run(){
+    if (shot === 'add') {
+      document.getElementById('tab-add').click();
+      setTimeout(function(){
+        document.getElementById('f-waybill').value = '45231';
+        document.getElementById('f-customer').value = 'أحمد سيد';
+        press('#keypad', ['1','2','5','0']);
+      }, 120);
+    } else if (shot === 'edit') {
+      setTimeout(function(){ var r = document.querySelector('#order-list [data-order]'); if (r) r.click(); }, 100);
+    } else if (shot === 'month') {
+      document.querySelector('[data-go="month"]').click();
+    } else if (shot === 'expenses') {
+      document.querySelector('[data-go="expenses"]').click();
+    } else if (shot === 'expense-add') {
+      document.querySelector('[data-go="expenses"]').click();
+      setTimeout(function(){
+        document.getElementById('add-expense').click();
+        setTimeout(function(){ press('#x-keypad', ['1','2','0']); }, 90);
+      }, 90);
+    } else if (shot === 'settings') {
+      document.querySelector('[data-go="settings"]').click();
+    } else if (shot === 'backup') {
+      document.querySelector('[data-go="settings"]').click();
+      setTimeout(function(){ document.getElementById('make-backup').click(); }, 100);
+    }
+  }
+  if (document.readyState === 'complete') setTimeout(run, 60);
+  else window.addEventListener('load', function(){ setTimeout(run, 60); });
+})();""" % json.dumps(data, ensure_ascii=False)
+
+os.makedirs(OUT, exist_ok=True)
+for name in os.listdir(ASSETS):
+    src = os.path.join(ASSETS, name)
+    dst = os.path.join(OUT, name)
+    shutil.copy2(src, dst) if os.path.isfile(src) else shutil.copytree(src, dst, dirs_exist_ok=True)
+with open(os.path.join(OUT, "seed.js"), "w", encoding="utf-8") as fh:
+    fh.write(SEED)
+html_path = os.path.join(OUT, "index.html")
+html = open(html_path, encoding="utf-8").read()
+html = html.replace('</head>',
+                    '<style>*{animation:none !important;transition:none !important}</style>\n</head>')
+html = html.replace('<script src="app.js"></script>',
+                    '<script src="seed.js"></script>\n<script src="app.js"></script>')
+open(html_path, "w", encoding="utf-8").write(html)
+
+today_orders = [o for o in orders if o["date"] == iso(TODAY)]
+collected = sum(o["amount"] for o in today_orders if o["delivered"])
+print("harness:", OUT)
+print("today: %d orders, collected %s, commission %s" % (
+    len(today_orders), collected, round(collected * 4 / 1000, 2)))

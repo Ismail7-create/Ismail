@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0B5D46">
+<title>المندوب</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- ============ اليوم ============ -->
+<section class="view is-active" id="view-home">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2.6 3.8 6.9v10.2L12 21.4l8.2-4.3V6.9L12 2.6Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.9 7 12 11.3 20.1 7M12 11.3v10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+      </span>
+      <div class="brand-text">
+        <b>المندوب</b>
+        <small id="home-date">—</small>
+      </div>
+    </div>
+    <div class="day-nav">
+      <button class="ghost-btn" id="prev-day" aria-label="اليوم السابق">›</button>
+      <button class="ghost-btn small" id="today-btn">النهاردة</button>
+      <button class="ghost-btn" id="next-day" aria-label="اليوم التالي">‹</button>
+    </div>
+  </header>
+
+  <div class="hero">
+    <div class="hero-label">إجمالي التحصيل</div>
+    <div class="hero-amount"><span id="h-collected">0</span><span class="cur">ج.م</span></div>
+    <div class="hero-chips">
+      <span class="hchip"><i class="dot dot-cash"></i>كاش <b id="h-cash">0</b></span>
+      <span class="hchip"><i class="dot dot-fawry"></i>فوري <b id="h-fawry">0</b></span>
+      <span class="hchip"><i class="dot dot-count"></i>أوردر <b id="h-count">0</b></span>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <span class="stat-label">العمولة</span>
+      <b class="stat-value green" id="h-comm">0</b>
+    </div>
+    <div class="stat">
+      <span class="stat-label">المصاريف</span>
+      <b class="stat-value red" id="h-exp">0</b>
+    </div>
+    <div class="stat accent">
+      <span class="stat-label">الصافي</span>
+      <b class="stat-value" id="h-net">0</b>
+    </div>
+  </div>
+
+  <div class="section-head">
+    <h2>أوردرات اليوم</h2>
+    <span class="muted" id="h-pending"></span>
+  </div>
+  <div class="list" id="order-list"></div>
+</section>
+
+<!-- ============ الشهر ============ -->
+<section class="view" id="view-month">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 3v4M16 3v4M3.5 10h17" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+      </span>
+      <div class="brand-text"><b>الشهر</b><small id="month-name">—</small></div>
+    </div>
+    <div class="day-nav">
+      <button class="ghost-btn" id="prev-month" aria-label="الشهر السابق">›</button>
+      <button class="ghost-btn" id="next-month" aria-label="الشهر التالي">‹</button>
+    </div>
+  </header>
+
+  <div class="month-total">
+    <div class="mt-row">
+      <div><span>التحصيل</span><b id="m-collected">0</b></div>
+      <div><span>العمولة</span><b id="m-comm" class="green">0</b></div>
+    </div>
+    <div class="mt-row">
+      <div><span>المصاريف</span><b id="m-exp" class="red">0</b></div>
+      <div><span>الصافي</span><b id="m-net">0</b></div>
+    </div>
+  </div>
+
+  <div class="section-head"><h2>أيام الشهر</h2><span class="muted" id="m-days"></span></div>
+  <div class="list" id="month-list"></div>
+</section>
+
+<!-- ============ المصاريف ============ -->
+<section class="view" id="view-expenses">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 7.5h16v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-11Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7.5 7.5V5.8A1.8 1.8 0 0 1 9.3 4h5.4a1.8 1.8 0 0 1 1.8 1.8v1.7M4 12h16" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+      </span>
+      <div class="brand-text"><b>المصاريف</b><small id="exp-sub">—</small></div>
+    </div>
+    <button class="ghost-btn small" id="add-expense">+ مصروف</button>
+  </header>
+  <div class="mini-sum">
+    <span>مصاريف النهاردة</span>
+    <b id="x-today">0</b>
+  </div>
+  <div class="list" id="expense-list"></div>
+</section>
+
+<!-- ============ الإعدادات ============ -->
+<section class="view" id="view-settings">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.8v2.4M12 18.8v2.4M4.5 12H2.1M21.9 12h-2.4M6.4 6.4 4.7 4.7M19.3 19.3l-1.7-1.7M17.6 6.4l1.7-1.7M4.7 19.3l1.7-1.7" stroke="currentColor" stroke-width="1.7" fill="none"/></svg>
+      </span>
+      <div class="brand-text"><b>الإعدادات</b><small>العمولة والنسخ الاحتياطي</small></div>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="card-title">نسبة العمولة</div>
+    <p class="card-sub">العمولة بتتحسب على كل 1000 جنيه تحصيل.</p>
+    <div class="rate-row">
+      <div class="rate-field">
+        <input id="rate-input" type="number" inputmode="decimal" min="0" step="0.5" value="4">
+        <span>جنيه / 1000</span>
+      </div>
+      <button class="primary-btn small" id="save-rate">حفظ</button>
+    </div>
+    <div class="hint" id="rate-hint"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">نسخة احتياطية</div>
+    <p class="card-sub">كود بيحمل كل الأوردرات والمصاريف. احفظه في مكان آمن، وبيه ترجّع بياناتك على أي فون.</p>
+    <div class="btn-row">
+      <button class="primary-btn" id="make-backup">اعمل كود</button>
+      <button class="outline-btn" id="restore-open">استعادة</button>
+    </div>
+    <textarea id="backup-box" class="code-box" rows="4" spellcheck="false" placeholder="الكود هيظهر هنا"></textarea>
+    <div class="btn-row" id="backup-actions" hidden>
+      <button class="outline-btn small" id="copy-code">انسخ الكود</button>
+    </div>
+  </div>
+
+  <div class="card danger-card">
+    <div class="card-title">تصفير البيانات</div>
+    <p class="card-sub">بيمسح كل الأوردرات والمصاريف من الفون. اعمل نسخة احتياطية الأول.</p>
+    <button class="danger-btn" id="wipe-open">مسح كل البيانات</button>
+  </div>
+
+  <div class="card about-card">
+    <div class="about-logo">المندوب</div>
+    <div class="about-line">الإصدار <b id="about-version">1.0.0</b></div>
+    <div class="about-line">شغّال أوفلاين تمامًا — مفيش إنترنت ولا حساب ولا صلاحيات.</div>
+    <div class="about-line muted">اتعمل لـ My Way</div>
+  </div>
+</section>
+
+<!-- ============ شيت الأوردر ============ -->
+<div class="sheet-backdrop" id="order-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="order-title">
+    <div class="sheet-head">
+      <button class="close-btn" id="order-close" aria-label="إغلاق">✕</button>
+      <h3 id="order-title">أوردر جديد</h3>
+      <button class="text-btn danger-text" id="order-delete" hidden>حذف</button>
+    </div>
+    <div class="sheet-body">
+      <div class="field-row">
+        <label class="field">
+          <span>رقم البوليصة</span>
+          <input id="f-waybill" type="text" inputmode="numeric" placeholder="45231">
+        </label>
+        <label class="field">
+          <span>اسم العميل</span>
+          <input id="f-customer" type="text" placeholder="اسم العميل">
+        </label>
+      </div>
+
+      <div class="amount-card">
+        <div class="amount-label">المبلغ</div>
+        <div class="amount-value"><span id="f-amount">0</span><span class="cur">ج.م</span></div>
+      </div>
+      <div class="keypad" id="keypad">
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button data-k=".">.</button><button data-k="0">0</button><button data-k="del" class="k-del">⌫</button>
+        <button data-k="00" class="k-wide">00</button>
+        <button data-k="clear" class="k-wide k-clear">مسح</button>
+      </div>
+
+      <div class="seg-label">طريقة الدفع</div>
+      <div class="seg" id="pay-seg">
+        <button data-pay="cash" class="on">كاش</button>
+        <button data-pay="fawry">فوري</button>
+      </div>
+
+      <div class="switch-row">
+        <div>
+          <b>اتسلّم</b>
+          <small id="delivered-note">الأوردر اتحصّل واتسلّم للعميل</small>
+        </div>
+        <button class="switch on" id="delivered-switch" role="switch" aria-checked="true"><span></span></button>
+      </div>
+
+      <label class="field">
+        <span>ملاحظات (اختياري)</span>
+        <input id="f-note" type="text" placeholder="مثال: العميل طلب تأجيل">
+      </label>
+    </div>
+    <div class="sheet-foot">
+      <button class="primary-btn big" id="order-save">حفظ الأوردر</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ شيت المصروف ============ -->
+<div class="sheet-backdrop" id="expense-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="exp-title">
+    <div class="sheet-head">
+      <button class="close-btn" id="exp-close" aria-label="إغلاق">✕</button>
+      <h3 id="exp-title">مصروف جديد</h3>
+      <span></span>
+    </div>
+    <div class="sheet-body">
+      <div class="amount-card">
+        <div class="amount-label">المبلغ</div>
+        <div class="amount-value"><span id="x-amount">0</span><span class="cur">ج.م</span></div>
+      </div>
+      <div class="keypad" id="x-keypad">
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button data-k=".">.</button><button data-k="0">0</button><button data-k="del" class="k-del">⌫</button>
+        <button data-k="00" class="k-wide">00</button>
+        <button data-k="clear" class="k-wide k-clear">مسح</button>
+      </div>
+      <div class="seg-label">النوع</div>
+      <div class="chips" id="x-cats">
+        <button class="chip on" data-cat="بنزين">بنزين</button>
+        <button class="chip" data-cat="أكل">أكل</button>
+        <button class="chip" data-cat="مواصلات">مواصلات</button>
+        <button class="chip" data-cat="صيانة">صيانة</button>
+        <button class="chip" data-cat="أخرى">أخرى</button>
+      </div>
+      <label class="field">
+        <span>التاريخ</span>
+        <input id="x-date" type="date">
+      </label>
+      <label class="field">
+        <span>ملاحظات (اختياري)</span>
+        <input id="x-note" type="text" placeholder="مثال: بنزين نص التنك">
+      </label>
+    </div>
+    <div class="sheet-foot">
+      <button class="primary-btn big" id="exp-save">حفظ المصروف</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ شيت الاستعادة ============ -->
+<div class="sheet-backdrop" id="restore-sheet" hidden>
+  <div class="sheet short" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <button class="close-btn" id="restore-close" aria-label="إغلاق">✕</button>
+      <h3>استعادة من كود</h3>
+      <span></span>
+    </div>
+    <div class="sheet-body">
+      <p class="card-sub">الصق الكود اللي حفظته، والبيانات هترجع مكانها.</p>
+      <textarea id="restore-box" class="code-box" rows="5" spellcheck="false" placeholder="MNDB1...."></textarea>
+      <div class="hint" id="restore-hint"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="primary-btn big" id="restore-do">استعادة البيانات</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ تأكيد ============ -->
+<div class="sheet-backdrop" id="confirm-sheet" hidden>
+  <div class="sheet tiny" role="alertdialog" aria-modal="true">
+    <div class="sheet-body confirm-body">
+      <div class="confirm-icon" id="confirm-icon">!</div>
+      <h3 id="confirm-title">متأكد؟</h3>
+      <p id="confirm-text" class="card-sub"></p>
+    </div>
+    <div class="sheet-foot two">
+      <button class="outline-btn big" id="confirm-no">رجوع</button>
+      <button class="danger-btn big" id="confirm-yes">متأكد</button>
+    </div>
+  </div>
+</div>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tab on" data-go="home">
+    <svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 10.6 12 4l8 6.6V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.4Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+    <span>اليوم</span>
+  </button>
+  <button class="tab" data-go="month">
+    <svg viewBox="0 0 24 24" width="24" height="24"><rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 3v4M16 3v4M3.5 10h17" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+    <span>الشهر</span>
+  </button>
+  <button class="tab tab-add" id="tab-add" aria-label="أوردر جديد">
+    <span class="plus">+</span>
+    <span class="tab-add-label">أوردر</span>
+  </button>
+  <button class="tab" data-go="expenses">
+    <svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 7.5h16v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-11Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7.5 7.5V5.8A1.8 1.8 0 0 1 9.3 4h5.4a1.8 1.8 0 0 1 1.8 1.8v1.7M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+    <span>المصاريف</span>
+  </button>
+  <button class="tab" data-go="settings">
+    <svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v2.4M12 18.8v2.4M4.5 12H2.1M21.9 12h-2.4M6.4 6.4 4.7 4.7M19.3 19.3l-1.7-1.7M17.6 6.4l1.7-1.7M4.7 19.3l1.7-1.7" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+    <span>الإعدادات</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
