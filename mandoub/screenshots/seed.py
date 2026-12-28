@@ -148,11 +148,17 @@ SEED = """(function(){
       document.querySelector('[data-go="settings"]').click();
       setTimeout(function(){ document.getElementById('privacy-open').click(); }, 120);
     } else if (shot === 'splash') {
-      if (sp) {
-        sp.classList.remove('hide');
-        sp.style.display = ''; sp.style.opacity = '1'; sp.style.visibility = 'visible';
-        sp.style.animation = 'none';
-      }
+      var showSplash = function () {
+        var el = document.getElementById('splash');
+        if (!el) return;
+        el.classList.remove('hide');
+        el.style.display = ''; el.style.opacity = '1'; el.style.visibility = 'visible';
+        el.style.animation = 'none';
+      };
+      showSplash();
+      setTimeout(showSplash, 900);
+      setTimeout(showSplash, 2000);
+      setTimeout(showSplash, 3200);
     } else if (shot === 'add') {
       document.getElementById('tab-add').click();
       setTimeout(function(){
