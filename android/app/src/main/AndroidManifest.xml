@@ -42,7 +42,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection|keyboard|navigation|mcc|mnc|touchscreen|colorMode"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -50,8 +50,8 @@
             </intent-filter>
         </activity>
 
-        <!-- Hands the downloaded APK to the installer. The file stays in the
-             app's own folder; nothing is exposed to other apps. -->
+        <!-- Hands the downloaded APK to the installer, and a copy of the app to
+             whichever app he picks in "شارك التطبيق". Nothing else is exposed. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

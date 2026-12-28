@@ -11,8 +11,8 @@ android {
         minSdk 24
         targetSdk 34
         // Keep these in step with version.json in the repo root.
-        versionCode 18
-        versionName '1.7.0'
+        versionCode 19
+        versionName '1.0.0'
     }
 
     // Personal app key so that future APKs install as an update over the
@@ -50,6 +50,4 @@ android {
 dependencies {
     implementation 'androidx.webkit:webkit:1.11.0'
     implementation 'androidx.core:core:1.13.1'
-    // The once-a-day background check for a new version.
-    implementation 'androidx.work:work-runtime:2.9.0'
 }

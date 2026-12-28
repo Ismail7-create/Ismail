@@ -5,6 +5,9 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.media.MediaRecorder;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -18,7 +21,7 @@ import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
-import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -63,7 +66,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + HOST + "/assets/english.html";
     private static final int REQ_MIC_SPEECH = 1001;
-    private static final int REQ_MIC_WEB = 1002;
+    private static final int REQ_MIC_RECORD = 1002;
     private static final int REQ_NOTIF = 1003;
 
     /**
@@ -82,6 +85,7 @@ public class MainActivity extends Activity {
     private static final String APK_MIME = "application/vnd.android.package-archive";
     /** Last build the user was told about, so one build is announced once. */
     private static final String PREF_NOTIFIED = "notified_build";
+    private static final String PREF_UI_STATE = "ui_state";
 
     private volatile int upState = UP_IDLE;
     private volatile int upPct = 0;
@@ -91,6 +95,11 @@ public class MainActivity extends Activity {
     private boolean pendingInstallRetry = false;
 
     private WebView web;
+
+    /** "سجّل": his own voice, recorded to the app's cache and played straight back. */
+    private MediaRecorder recorder;
+    private MediaPlayer player;
+    private File recFile;
 
     /** Android's own text-to-speech engine. */
     private TextToSpeech tts;
@@ -113,7 +122,6 @@ public class MainActivity extends Activity {
         initTts();
         Notify.ensureChannels(this);
         Reminders.scheduleNext(this);
-        UpdateCheck.schedule(this);
         cleanOldUpdate();
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
@@ -178,6 +186,19 @@ public class MainActivity extends Activity {
                 return true;
             }
 
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // Android took the page's process while we were in the
+                // background: build a fresh one (it restores his place).
+                if (view == web) {
+                    ((ViewGroup) view.getParent()).removeView(view);
+                    view.destroy();
+                    web = null;
+                    recreate();
+                }
+                return true;
+            }
+
             @SuppressWarnings("deprecation")
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
@@ -191,32 +212,6 @@ public class MainActivity extends Activity {
         });
 
         web.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public void onPermissionRequest(final PermissionRequest request) {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        boolean wantsAudio = false;
-                        for (String resource : request.getResources()) {
-                            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) {
-                                wantsAudio = true;
-                            }
-                        }
-                        if (wantsAudio && hasMicPermission()) {
-                            request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-                        } else {
-                            // The page wanted the microphone but Android has not
-                            // allowed it yet: ask him now, and the page carries
-                            // on through __micReady once it is granted.
-                            if (wantsAudio) {
-                                askMic(REQ_MIC_WEB);
-                            }
-                            request.deny();
-                        }
-                    }
-                });
-            }
-
             /**
              * target="_blank" / window.open() from the page or from the privacy
              * and licence frames: that is an outside link, so it goes to the
@@ -256,11 +251,9 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (savedInstanceState != null) {
-            web.restoreState(savedInstanceState);
-        } else {
-            web.loadUrl(START_URL);
-        }
+        // savedInstanceState != null means Android killed the app in the
+        // background and is bringing it back: no splash, straight to his place.
+        web.loadUrl(savedInstanceState != null ? START_URL + "?resume=1" : START_URL);
     }
 
     /* ------------------------------------------------------------------ */
@@ -339,7 +332,7 @@ public class MainActivity extends Activity {
             if (requestCode == REQ_MIC_SPEECH) {
                 startRecognition();
             } else {
-                js("window.__micReady && window.__micReady()");
+                startRecording();
             }
             return;
         }
@@ -347,8 +340,188 @@ public class MainActivity extends Activity {
         requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, requestCode);
     }
 
+    /* ---------- "سجّل": native recording ---------- */
+
+    private void startRecording() {
+        if (!hasMicPermission()) {
+            askMic(REQ_MIC_RECORD);
+            return;
+        }
+        cancelRecognition();
+        js("window.__speechIdle && window.__speechIdle()");
+        if (tts != null) {
+            tts.stop();
+        }
+        releaseRecorder();
+        releasePlayer();
+        deleteRecordings();
+        try {
+            recFile = new File(getCacheDir(), "rec-" + System.currentTimeMillis() + ".m4a");
+            recorder = (Build.VERSION.SDK_INT >= 31) ? new MediaRecorder(this) : new MediaRecorder();
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            recorder.setAudioSamplingRate(44100);
+            recorder.setAudioEncodingBitRate(96000);
+            recorder.setMaxDuration(60000);
+            recorder.setOutputFile(recFile.getAbsolutePath());
+            recorder.setOnInfoListener(new MediaRecorder.OnInfoListener() {
+                @Override
+                public void onInfo(MediaRecorder mr, int what, int extra) {
+                    if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) {
+                        stopRecording(true);
+                    }
+                }
+            });
+            recorder.prepare();
+            recorder.start();
+            js("window.__recStart && window.__recStart()");
+        } catch (Exception e) {
+            releaseRecorder();
+            deleteRecordings();
+            recError("مقدرتش أبدأ التسجيل (" + e.getClass().getSimpleName()
+                    + "). اقفل أي تطبيق بيستخدم المايك وجرّب تاني.");
+        }
+    }
+
+    private void stopRecording(boolean play) {
+        if (recorder == null) {
+            return;
+        }
+        boolean ok = true;
+        try {
+            recorder.stop();
+        } catch (RuntimeException e) {
+            ok = false; // stopped before anything was captured
+        }
+        releaseRecorder();
+        if (!ok || recFile == null || recFile.length() == 0) {
+            deleteRecordings();
+            recError("مفيش تسجيل. اتكلم ثانية على الأقل وبعدين دوس «وقّف».");
+            return;
+        }
+        js("window.__recStop && window.__recStop(" + play + ")");
+        if (play) {
+            playRecording();
+        }
+    }
+
+    private void playRecording() {
+        releasePlayer();
+        try {
+            player = new MediaPlayer();
+            player.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build());
+            player.setDataSource(recFile.getAbsolutePath());
+            player.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                @Override
+                public void onCompletion(MediaPlayer mp) {
+                    releasePlayer();
+                }
+            });
+            player.prepare();
+            player.start();
+        } catch (Exception e) {
+            releasePlayer();
+            recError("التسجيل اتعمل بس مقدرتش أشغّله (" + e.getClass().getSimpleName() + ").");
+        }
+    }
+
+    private void recError(String message) {
+        js("window.__recError && window.__recError(" + JSONObject.quote(message) + ")");
+    }
+
+    private void releaseRecorder() {
+        if (recorder != null) {
+            try {
+                recorder.release();
+            } catch (Exception ignored) {
+                // already gone
+            }
+            recorder = null;
+        }
+    }
+
+    private void releasePlayer() {
+        if (player != null) {
+            try {
+                player.release();
+            } catch (Exception ignored) {
+                // already gone
+            }
+            player = null;
+        }
+    }
+
+    private void deleteRecordings() {
+        File[] files = getCacheDir().listFiles();
+        if (files == null) {
+            return;
+        }
+        for (File file : files) {
+            if (file.getName().startsWith("rec-")) {
+                file.delete();
+            }
+        }
+    }
+
+    /* ---------- "شارك التطبيق": send the installed APK itself ---------- */
+
+    private void shareInstalledApk() {
+        final String source = getApplicationInfo().sourceDir;
+        final String name = "EnglishDaily-" + versionName() + ".apk";
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    File dir = new File(getCacheDir(), "share");
+                    if (!dir.exists() && !dir.mkdirs()) {
+                        throw new IllegalStateException("mkdir");
+                    }
+                    final File copy = new File(dir, name);
+                    InputStream in = new java.io.FileInputStream(source);
+                    FileOutputStream out = new FileOutputStream(copy);
+                    byte[] buffer = new byte[65536];
+                    int read;
+                    while ((read = in.read(buffer)) > 0) {
+                        out.write(buffer, 0, read);
+                    }
+                    out.close();
+                    in.close();
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                Uri uri = FileProvider.getUriForFile(MainActivity.this,
+                                        getPackageName() + ".fileprovider", copy);
+                                Intent send = new Intent(Intent.ACTION_SEND);
+                                send.setType(APK_MIME);
+                                send.putExtra(Intent.EXTRA_STREAM, uri);
+                                send.setClipData(android.content.ClipData.newRawUri(name, uri));
+                                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                Intent chooser = Intent.createChooser(send, "شارك English Daily");
+                                chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivity(chooser);
+                            } catch (Exception e) {
+                                js("window.__shareFailed && window.__shareFailed()");
+                            }
+                        }
+                    });
+                } catch (Exception e) {
+                    js("window.__shareFailed && window.__shareFailed()");
+                }
+            }
+        }, "eng-share").start();
+    }
+
     /** "اختبر نطقي": permission first, then the phone's speech service. */
     private void startRecognition() {
+        if (recorder != null) {
+            stopRecording(false);
+        }
+        releasePlayer();
         recognitionWanted = true;
         if (!hasMicPermission()) {
             // Not allowed yet: ask, and carry on by itself when he says yes.
@@ -548,7 +721,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-        if (requestCode == REQ_MIC_SPEECH || requestCode == REQ_MIC_WEB) {
+        if (requestCode == REQ_MIC_SPEECH || requestCode == REQ_MIC_RECORD) {
             // Ask Android again instead of trusting the result array: an
             // interrupted dialog hands back an empty list, which is not a "no".
             boolean allowed = hasMicPermission();
@@ -561,7 +734,7 @@ public class MainActivity extends Activity {
                             + (grantResults.length > 0 ? "denied" : "service") + "')");
                 }
             } else if (allowed) {
-                js("window.__micReady && window.__micReady()");
+                startRecording();
             } else {
                 js("window.__micDenied && window.__micDenied()");
             }
@@ -591,6 +764,12 @@ public class MainActivity extends Activity {
             if (text == null || text.trim().isEmpty()) {
                 return;
             }
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    releasePlayer();
+                }
+            });
             if (tts == null || !ttsReady) {
                 pendingText = text;
                 pendingLang = (lang == null) ? "en-US" : lang;
@@ -629,13 +808,57 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void askMic() {
+        public void startRecord() {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    MainActivity.this.askMic(REQ_MIC_WEB);
+                    startRecording();
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void stopRecord() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    stopRecording(true);
+                }
+            });
+        }
+
+        /** True when this install is an update over an older one, not a first install. */
+        @JavascriptInterface
+        public boolean wasUpdated() {
+            try {
+                android.content.pm.PackageInfo info =
+                        getPackageManager().getPackageInfo(getPackageName(), 0);
+                return info.lastUpdateTime > info.firstInstallTime;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void shareApp() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    shareInstalledApk();
+                }
+            });
+        }
+
+        /** Where he is in the app, kept natively so it survives a killed process. */
+        @JavascriptInterface
+        public void saveState(String json) {
+            Reminders.prefs(MainActivity.this).edit()
+                    .putString(PREF_UI_STATE, json == null ? "" : json).apply();
+        }
+
+        @JavascriptInterface
+        public String loadState() {
+            return Reminders.prefs(MainActivity.this).getString(PREF_UI_STATE, "");
         }
 
         @JavascriptInterface
@@ -756,18 +979,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean speechAvailable() {
             return SpeechRecognizer.isRecognitionAvailable(MainActivity.this);
-        }
-
-        /** The version that is really installed, e.g. "1.7.0 (18)". */
-        @JavascriptInterface
-        public String installedVersion() {
-            try {
-                android.content.pm.PackageInfo info =
-                        getPackageManager().getPackageInfo(getPackageName(), 0);
-                return info.versionName + " (" + info.versionCode + ")";
-            } catch (Exception e) {
-                return "";
-            }
         }
 
         /** "idle" / "downloading" / "ready" / "failed" plus the percentage. */
@@ -1097,7 +1308,10 @@ public class MainActivity extends Activity {
             tts.stop();
         }
         cancelRecognition();
+        stopRecording(false);
+        releasePlayer();
         if (web != null) {
+            web.evaluateJavascript("window.__saveState&&window.__saveState()", null);
             web.onPause();
         }
         super.onPause();
@@ -1106,6 +1320,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // "updated, tap to open" / "new version" has done its job once he is here.
+        androidx.core.app.NotificationManagerCompat.from(this).cancel(Notify.ID_UPDATE);
         if (web != null) {
             web.onResume();
         }
@@ -1151,6 +1367,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        releaseRecorder();
+        releasePlayer();
         if (recognizer != null) {
             try {
                 recognizer.cancel();

@@ -1,6 +1,6 @@
 {
- "version": "1.7.0",
- "build": 18,
- "notes": "اللينكات بقت تفتح بره التطبيق، والمايك اتصلح، ورقم الإصدار بقى من مكان واحد",
- "apk": "https://github.com/Ismail7-create/Ismail/releases/download/v1.7.0-apk/EnglishDaily-1.7.0.apk"
+ "version": "1.0.0",
+ "build": 19,
+ "notes": "الإصدار الأول: التطبيق بيفضل مكان ما سيبته، و«سجّل» اتصلح، و«شارك التطبيق» بيبعت التطبيق نفسه",
+ "apk": "https://github.com/Ismail7-create/Ismail/releases/download/v1.0.0-apk/EnglishDaily-1.0.0.apk"
 }

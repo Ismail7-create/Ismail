@@ -69,7 +69,7 @@ button:active{transform:scale(.97)}
 @keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
 .splashtitle{margin-top:22px;font-size:26px;font-weight:800;color:#fff;letter-spacing:.3px}
 .splashsub{margin-top:8px;font-size:14px;color:#8b90a8}
-.splashwelcome{margin-bottom:14px;font-size:13px;font-weight:800;letter-spacing:5px;direction:ltr;
+.splashwelcome{position:absolute;top:13%;left:0;right:0;text-align:center;font-size:19px;font-weight:800;letter-spacing:5px;direction:ltr;
   background:linear-gradient(90deg,#a596ff,#6d5cff);-webkit-background-clip:text;background-clip:text;
   -webkit-text-fill-color:transparent;color:#8f7dff;animation:fadein .9s ease both}
 @keyframes fadein{0%{opacity:0;transform:translateY(-6px)}100%{opacity:1;transform:none}}
@@ -210,6 +210,7 @@ button:active{transform:scale(.97)}
 <div id="quick" class="quick"><div class="qtitle" id="qtitle"></div><input id="qrange" class="rng" type="range" min="0" max="100" oninput="quickSet(this.value)"><div class="qhint" id="qhint"></div></div>
 <div id="upbar" class="upbar"></div>
 <div id="splash" class="splash" onclick="hideSplash()"><div class="splashwelcome">Welcome</div><div class="splashtop">تعلّم الإنجليزية بسهولة</div><div class="splashicon">E</div><div class="splashtitle">English Daily</div><div class="splashsub">كلمات وجمل ومراجعة، كل يوم</div><div class="splashmade">Made by<br><b>Eng. Ismail Ahmed</b></div></div>
+<script>if(/[?&]resume=1/.test(location.search)){document.getElementById("splash").style.display="none";}</script>
 <header><span id="pos">—</span><span id="score">—</span><span class="hgroup"><button class="hbtn" onclick="toggleQuick(event,'vol')">🔊</button><button class="hbtn" onclick="toggleQuick(event,'bri')">☀️</button><button class="gear" onclick="openSettings()">⚙</button></span></header>
 <div class="sub" id="sub">—</div>
 <div class="bar"><i id="fill"></i></div>
@@ -252,12 +253,6 @@ function bridge(){
   }catch(e){ return null; }
 }
 function inApp(){ return !!bridge(); }
-/* What the phone says is installed - the truth about the running APK. */
-function installedVer(){
-  const br = bridge();
-  if(br && typeof br.installedVersion === "function"){ try{ return String(br.installedVersion() || ""); }catch(e){} }
-  return "";
-}
 function canSpeak(){ return inApp() || !!window.speechSynthesis; }
 function stopSpeakAll(){
   const br = bridge();
@@ -326,6 +321,7 @@ function maybeAskNotifApp(){
 
 /* ---------- privacy and licence, opened inside the app ---------- */
 function openLegal(kind){
+  legalKind = kind;
   const title = (kind === "license") ? "مصادر البيانات والترخيص" : "سياسة الخصوصية";
   const src = (kind === "license") ? "./license.html" : "./privacy.html";
   let el = document.getElementById("legal");
@@ -480,6 +476,7 @@ function render(){
   else if(mode === "t"){ renderTr(); }
   else if(revMode === "s"){ renderRevSent(); }
   else { renderRev(); }
+  if(recording) syncRecBtn();
 }
 
 /* ---------- quiz ---------- */
@@ -675,6 +672,7 @@ function trFill(){
 }
 
 function head(pos, score, sub, pct){
+  saveSoon();
   $("pos").innerHTML = pos ? '<span dir="ltr">' + pos + '</span>' : "";
   $("score").innerHTML = score ? '<span dir="ltr">' + score + '</span>' : "";
   $("sub").textContent = sub || "";
@@ -882,7 +880,7 @@ function showIntro(fromSettings){
     html += '<div class="if"><span class="ifi">' + r[0] + '</span><div class="ift"><b>' + r[1] + '</b><span>' + r[2] + '</span></div></div>';
   });
   html += '</div>' +
-    '<div class="introver">الإصدار ' + VERSION + ' · build ' + BUILD + '</div>' +
+    '<div class="introver">الإصدار ' + VERSION + '</div>' +
     '<button class="pri introbtn" onclick="closeIntro()">' + (fromSettings ? "تمام" : "يلا نبدأ") + '</button>' +
     '<div class="introend">تجربة سعيدة<b>م/ إسماعيل أحمد</b></div>' +
     '</div>';
@@ -893,7 +891,13 @@ function closeIntro(){
   const el = $("intro"); if(el) el.classList.remove("show");
   try{ localStorage.setItem("eng_intro_done","1"); }catch(e){}
 }
+function isUpdatedInstall(){
+  const br = bridge();
+  if(br && typeof br.wasUpdated === "function"){ try{ return !!br.wasUpdated(); }catch(e){} }
+  try{ return !!(localStorage.getItem("eng_seen") || localStorage.getItem("eng_intro_done") || localStorage.getItem(DKEY)); }catch(e){ return false; }
+}
 function maybeIntro(){
+  if(isUpdatedInstall()) return;
   try{ if(localStorage.getItem("eng_intro_done") === "1") return; }catch(e){}
   setTimeout(function(){ showIntro(false); }, 700);
 }
@@ -982,59 +986,20 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.7.0";
-const BUILD = 18;
+const VERSION = "1.0.0";
+const BUILD = 19;
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
-  {v:"1.7.0", b:18, d:"28 ديسمبر 2026", items:[
-    "أي لينك بره التطبيق (واتساب، جيتهب، أي موقع) بيفتح في المتصفح أو تطبيق واتساب، وده شغال كمان من جوه «سياسة الخصوصية» و«مصادر البيانات والترخيص»",
-    "المايك اتصلح: التطبيق بيقرا الصلاحية كل مرة من جديد، ولو مرفوضة بيطلبها وبيكمّل لوحده أول ما توافق",
-    "لو الصلاحية ممنوحة وخدمة الكلام مش متاحة، بتظهر رسالة مختلفة توضح المشكلة الحقيقية، وفيها زرار «افتح إعدادات التطبيق»",
-    "«سجّل» بيرجع يسجّل صوتك ويسمّعك",
-    "رقم الإصدار بقى بيتقرا من مكان واحد بس، وبيظهر معاه رقم البناء، ومفيش صفحة قديمة متخزنة بتظهر رقم قديم"
-  ]},
-  {v:"1.6.0", b:17, d:"28 ديسمبر 2026", items:[
-    "التحديث بقى من جوه التطبيق: زرار «تحديث» بينزّل النسخة الجديدة ويوريك النسبة، وبعدها بيفتح شاشة التثبيت على طول",
-    "أول ما تفتح التطبيق بالنت بيتأكد من النسخة لوحده، ولو فيه جديد بيوصلك إشعار على شاشة الفون + بوباب جوه التطبيق",
-    "الإشعار بييجي مرة واحدة لكل نسخة، مش كل مرة تفتح التطبيق",
-    "سياسة الخصوصية ومصادر البيانات بقوا جوه التطبيق: زرار الرجوع بيقفلهم ويرجّعك لنفس المكان اللي كنت فيه",
-    "زرار الرجوع في الفون بيرجع خطوة لورا بدل ما يقفل التطبيق لو الصفحة اتغيّرت",
-    "لو التنزيل فصل، رسالة واضحة وزرار «أعد المحاولة»",
-    "لو التثبيت من مصدر غير معروف مقفول، التطبيق بيوديك على الإعدادات ويرجع يكمّل التثبيت لوحده"
-  ]},
-  {v:"1.5.0", b:16, d:"28 ديسمبر 2026", items:[
-    "إشعارات حقيقية: تذكير ٣ مرات في اليوم (٩ الصبح، ٣ العصر، ٩ بالليل) برسايل مختلفة كل مرة",
-    "إشعار «نسخة جديدة» بيوصلك حتى لو التطبيق مقفول، وأول ما تفتح التطبيق بالنت",
-    "سويتش في الإعدادات يشغّل ويقفل التذكيرات، وزرار «جرّب» تتأكد إن الإشعارات شغالة",
-    "زرار الرجوع في الفون مبيرجعكش لصفحة البداية، بيقفل اللي مفتوح الأول",
-    "اسحب بإصبعك يمين أو شمال على الشاشة تنقل بين التابات بالترتيب",
-    "الخروج من الإعدادات بيرجّعك لنفس التاب اللي كنت فيها",
-    "سياسة الخصوصية اتكتبت من جديد، كلها عن التطبيق ومفيش فيها أي حاجة عن موقع"
-  ]},
-  {v:"1.4.0", b:15, d:"28 ديسمبر 2026", items:[
-    "الصوت بقى شغال جوه التطبيق: «اسمع الكلمة» و«اسمع الجملة» والقاموس بينطقوا بصوت أندرويد نفسه",
-    "«اختبر نطقي» بقى شغال جوه التطبيق بالمايك، وبيقارن نطقك بنفس منطق المتصفح",
-    "«سجّل» بقى بيسجل صوتك وتسمع نفسك بعدها",
-    "مستوى الصوت وسرعة النطق («جرّب الصوت» و⚡) شغالين مع الصوت الجديد",
-    "«التحقق من التحديثات» بيقرا النسخة الجديدة من النت جوه التطبيق",
-    "شاشة «حول» اتظبطت: النص والأزرار مش متداخلة ومفيش تكرار",
-    "شيلنا «ثبّت التطبيق على الشاشة» من الإعدادات، بقى تطبيق حقيقي",
-    "الإشعارات مش جوه التطبيق، تذكيرات Instinct بتوصلك على الشات"
-  ]},
-  {v:"1.3.0", b:14, d:"28 ديسمبر 2026", items:[
-    "القاموس الكامل بينزّل لوحده أول مرة تفتح «ترجمة»، وبعدها أوفلاين للأبد",
-    "شاشة التحديث بقت بشاشة كاملة، وفي آخرها «تحديث» و«إلغاء»",
-    "إشعارات: تذكير بالتعلم، وخبر لما ينزل تحديث",
-    "أول ما تفتح التطبيق بيسألك على إذن الإشعارات والمايك مرة واحدة",
-    "تاب «اختبار» وتاب «ترجمة» بالقواميس الكامل",
-    "نسخة احتياطية: تحفظ تقدمك في كود، وترجّعه على أي فون",
-    "صفحة سياسة خصوصية واضحة",
-    "التحديث بقى يظهر من أول فتحة، مش بعد فتحتين",
-    "حقوق الملكية مكتوبة في التطبيق وفي ملف ترخيص في الريبو",
-    "احتفال بالشمع الناري لما تخلص العشرة أسئلة في الاختبار",
-    "شاشة «حول» اتظبطت: الأزرار اتفرقت، ومصادر البيانات بقت في سطر واحد"
+  {v:"1.0.0", b:19, d:"28 ديسمبر 2026", items:[
+    "الإصدار الأول من English Daily: كلمات وجمل ومراجعة واختبار وقاموس",
+    "لما تخرج من التطبيق وترجع، هتلاقيه واقف مكان ما سيبته",
+    "«اختبر نطقي» بيسمعك، و«سجّل» بيسجّل صوتك و«وقّف» بيسمّعهولك",
+    "«شارك التطبيق» بيبعت التطبيق نفسه كملف تثبيت",
+    "التحديث من جوه التطبيق، وبعد التثبيت بيفتح لوحده لو الفون سمح، ولو لأ بيجيلك إشعار تفتحه منه",
+    "الشاشة دي بتظهر مرة واحدة بعد كل تحديث",
+    "كلمة Welcome في أعلى صفحة التشغيل"
   ]}
 ];
 function esc2(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -1059,7 +1024,7 @@ function showWhatsNew(onlyVer){
     '</div>';
   el.style.display = "flex";
   requestAnimationFrame(function(){ el.classList.add("show"); });
-  try{ localStorage.setItem("eng_seen", VERSION); }catch(e){}
+  try{ localStorage.setItem("eng_seen_build", String(BUILD)); }catch(e){}
 }
 function closeWhatsNew(){
   const el = document.getElementById("wn"); if(!el) return;
@@ -1067,9 +1032,13 @@ function closeWhatsNew(){
   setTimeout(function(){ el.style.display = "none"; }, 220);
 }
 function checkWhatsNew(){
-  let seen = "";
-  try{ seen = localStorage.getItem("eng_seen") || ""; }catch(e){}
-  if(seen !== VERSION){ setTimeout(function(){ showWhatsNew(VERSION); }, 900); }
+  // once per build, the first time it opens after an update
+  let seen = 0;
+  try{ seen = +(localStorage.getItem("eng_seen_build") || 0); }catch(e){}
+  if(seen >= BUILD) return;
+  // a brand new install gets the welcome screen instead
+  if(!isUpdatedInstall()){ try{ localStorage.setItem("eng_seen_build", String(BUILD)); }catch(e){} return; }
+  setTimeout(function(){ showWhatsNew(VERSION); }, 300);
 }
 function toast(msg){
   let t = $("toast");
@@ -1144,8 +1113,7 @@ function openSettings(){
       '<button type="button" class="aboutlink" onclick="openLegal(\'license\')">مصادر البيانات والترخيص</button>' +
       '<div class="cright">© ٢٠٢٦ إسماعيل أحمد — كل الحقوق محفوظة</div></div>' +
 
-    '<div class="verline">الإصدار ' + VERSION + ' · build ' + BUILD + '</div>' +
-    (installedVer() ? '<div class="verline" style="font-size:10.5px">المثبّت على الفون: ' + esc2(installedVer()) + '</div>' : '') +
+    '<div class="verline">الإصدار ' + VERSION + '</div>' +
     '<div class="endrow"><div class="srow"><button class="danger" onclick="wipeAll()">صفّر التقدم</button></div>' +
     '<div class="srow"><button class="ghost" onclick="exitApp()">خروج</button></div></div>' +
     '</div>';
@@ -1197,7 +1165,10 @@ function setVol(v){ S.vol = (+v) / 100; saveS(); volTest(); }
 function testVoice(){ speakNow("Practice makes perfect."); }
 function setPerDay(n){ S.perDay = n; saveS(); if(mode === "w"){ pick(); render(); } openSettings(); }
 function setSizeLive(v){ S.size = +v; saveS(); setSize(+v); }
+window.__shareFailed = function(){ toast("مقدرتش أفتح المشاركة. جرّب تاني."); };
 function shareApp(){
+  const br = bridge();
+  if(br && typeof br.shareApp === "function"){ try{ br.shareApp(); return; }catch(e){} }
   const url = "https://ismail7-create.github.io/Ismail/english.html";
   const text = "جرّب تطبيق English Daily لتعلّم الإنجليزي: " + url;
   if(navigator.share){ navigator.share({ title: "English Daily", text: text, url: url }).catch(function(){}); }
@@ -1217,6 +1188,73 @@ function exitApp(){
   setTimeout(function(){
     if(!document.hidden){ alert("المتصفح مش بيسمح للصفحة تقفل نفسها. اقفل التطبيق بزر الرجوع في الفون."); }
   }, 350);
+}
+
+/* ---------- remember where he is ---------- */
+var STKEY = "eng_state_v1", stateReady = false, stTimer = null, legalKind = "";
+function saveSoon(){ if(!stateReady) return; clearTimeout(stTimer); stTimer = setTimeout(saveState, 250); }
+function isOpen(id){ const el = $(id); return !!(el && el.classList.contains("show")); }
+function collectState(){
+  const st = {v:1, mode:mode, idx:idx, revMode:revMode, revShown:revShown,
+    today: today.map(function(x){ return x && x[0]; }), quiz:quiz, trQ:trQ, y:window.scrollY || 0};
+  if($("ans")) st.ans = $("ans").value;
+  const res = $("result");
+  if(res && res.style.display === "block") st.res = {cls:res.className, html:res.innerHTML};
+  if($("ne")) st.add = [$("ne").value, $("na").value, $("nx").value];
+  st.sheet = isOpen("legal") ? legalKind : (isOpen("sheet") ? "settings" : (isOpen("bk") ? "backup" : ""));
+  const box = st.sheet === "settings" ? document.querySelector("#sheet .sheetbox") : null;
+  if(box) st.sheetY = box.scrollTop;
+  return st;
+}
+function saveState(){
+  if(!stateReady) return;
+  try{
+    const s = JSON.stringify(collectState());
+    localStorage.setItem(STKEY, s);
+    const br = bridge();
+    if(br && br.saveState) br.saveState(s);
+  }catch(e){}
+}
+function clearState(){
+  stateReady = false; clearTimeout(stTimer);
+  try{ localStorage.removeItem(STKEY); const br = bridge(); if(br && br.saveState) br.saveState(""); }catch(e){}
+}
+function restoreState(){
+  try{
+    const br = bridge();
+    let raw = (br && br.loadState) ? br.loadState() : "";
+    raw = raw || localStorage.getItem(STKEY);
+    const st = JSON.parse(raw || "null");
+    const tabs = {w:"tabW", s:"tabS", r:"tabR", q:"tabQ", t:"tabT"};
+    if(!st || !tabs[st.mode]) return false;
+    mode = st.mode;
+    revMode = st.revMode === "s" ? "s" : "w";
+    for(const k in tabs){ const el = $(tabs[k]); if(el) el.className = (mode === k) ? "on" : ""; }
+    if($("mini")) $("mini").style.display = (mode === "w" || mode === "s") ? "" : "none";
+    if($("hint")) $("hint").style.display = (mode === "q" || mode === "t") ? "none" : "";
+    const list = (mode === "s" || (mode === "r" && revMode === "s")) ? SENT : BANK;
+    const saved = st.today || [];
+    today = saved.map(function(k){ return list.find(function(x){ return x[0] === k; }); }).filter(Boolean);
+    idx = Math.max(0, Math.min(st.idx || 0, today.length - 1));
+    revShown = !!st.revShown;
+    quiz = st.quiz || null;
+    trQ = st.trQ || "";
+    if((mode === "w" || mode === "s") && saved.length && !today.length){ if(mode === "w") pick(); else pickSent(); }
+    render();
+    if(st.add){ showAdd(); $("ne").value = st.add[0] || ""; $("na").value = st.add[1] || ""; $("nx").value = st.add[2] || ""; }
+    if(st.ans && $("ans")) $("ans").value = st.ans;
+    if(st.res){ const res = $("result"); res.className = st.res.cls; res.innerHTML = st.res.html; res.style.display = "block"; }
+    setTimeout(function(){
+      if(st.sheet === "settings"){
+        openSettings();
+        const box = document.querySelector("#sheet .sheetbox");
+        if(box) setTimeout(function(){ box.scrollTop = st.sheetY || 0; }, 80);
+      } else if(st.sheet === "privacy" || st.sheet === "license"){ openSettings(); openLegal(st.sheet); }
+      else if(st.sheet === "backup"){ openBackup(); }
+      window.scrollTo(0, st.y || 0);
+    }, 60);
+    return true;
+  }catch(e){ return false; }
 }
 
 /* ---------- splash ---------- */
@@ -1358,7 +1396,19 @@ window.__speechStart = function(){ listening = true; if($("lisBtn")) $("lisBtn")
 window.__speechError = function(code){ listening = false; if($("lisBtn")) $("lisBtn").textContent = "🎧 اختبر نطقي"; speechError(code); };
 
 /* "سجّل": record your own voice and hear it back. Works offline. */
+function syncRecBtn(){ const b = $("recBtn"); if(b) b.textContent = recording ? "⏹ وقّف" : "🎙 سجّل"; }
+function recHint(t){ const h = $("hint"); if(h){ h.style.display = ""; h.textContent = t; } }
+window.__speechIdle = function(){ listening = false; if($("lisBtn")) $("lisBtn").textContent = "🎧 اختبر نطقي"; };
+window.__recStart = function(){ recording = true; syncRecBtn(); recHint("🔴 بسجّل... دوس «وقّف» لما تخلص، وهتسمع نفسك."); };
+window.__recStop = function(played){ recording = false; syncRecBtn(); recHint(played ? "ده تسجيلك. قارنه بنطق «اسمع الكلمة»." : "التسجيل وقف."); };
+window.__recError = function(msg){ recording = false; syncRecBtn(); recHint(msg); };
+window.__micDenied = function(){ recording = false; syncRecBtn(); speechError("denied"); };
 function toggleRec(){
+  const br = bridge();
+  if(br && typeof br.startRecord === "function"){
+    try{ if(recording){ br.stopRecord(); } else { br.startRecord(); } }catch(e){ window.__recError("التسجيل مش متاح على الجهاز ده."); }
+    return;
+  }
   const btn = $("recBtn");
   if(recording){
     try{ if(mediaRec && mediaRec.state !== "inactive") mediaRec.stop(); }catch(e){ recording = false; if(btn) btn.textContent = "🎙 سجّل"; }
@@ -1367,17 +1417,6 @@ function toggleRec(){
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     if($("hint")) $("hint").textContent = "التسجيل مش متاح على الجهاز ده.";
     return;
-  }
-  const br = bridge();
-  if(br && br.askMic){
-    // Ask Android for the microphone first; it answers with __micReady/__micDenied.
-    window.__micReady = function(){ startRec(); };
-    window.__micDenied = function(){
-      recording = false;
-      if($("recBtn")) $("recBtn").textContent = "🎙 سجّل";
-      speechError("denied");
-    };
-    try{ br.askMic(); return; }catch(e){}
   }
   startRec();
 }
@@ -1430,16 +1469,23 @@ function playRec(blob){
 document.addEventListener("click", function(e){ var q = $("quick"); if(!q || !q.classList.contains("show")) return; if(q.contains(e.target)) return; if(e.target.closest && e.target.closest(".hbtn")) return; q.classList.remove("show"); quickKind = null; });
 document.addEventListener("click", function(e){ var b = $("spd"); if(!b || !b.classList.contains("show")) return; if(b.contains(e.target)) return; b.classList.remove("show"); });
 applyBright();
-pick(); render();
+if(!restoreState()){ pick(); render(); }
+stateReady = true;
+saveSoon();
+["click", "input", "touchend", "scroll"].forEach(function(n){ window.addEventListener(n, saveSoon, {capture:true, passive:true}); });
+window.addEventListener("pagehide", saveState);
+document.addEventListener("visibilitychange", function(){ if(document.hidden) saveState(); });
+window.__saveState = saveState;
 setTimeout(hideSplash, 2400);
-setTimeout(startupUpdateCheck, 1800);
+// startupUpdateCheck lives in the next script block: look it up when the timer fires
+setTimeout(function(){ startupUpdateCheck(); }, 1800);
 setTimeout(maybeShowInstall, 4200);
 setTimeout(maybeIntro, 2600);
 setTimeout(checkWhatsNew, 3000);
 </script>
 <div class="foot"><span>م/ إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
 <div id="sheet" class="sheet"></div>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=37",{updateViaCache:"none"});});}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=38",{updateViaCache:"none"});});}</script>
 <script>
 /* ---------- update popup, permissions, notifications ---------- */
 const META_CACHE = "eng-meta-v1";
@@ -1705,6 +1751,7 @@ function restoreBackup(){
     localStorage.setItem(SETKEY, JSON.stringify(data.set || {}));
     if(data.days) localStorage.setItem(DKEY, data.days);
     toast("رجعت ✓");
+    clearState();
     setTimeout(function(){ location.reload(); }, 700);
   }catch(e){ toast("مش قادر أرجّع"); }
 }

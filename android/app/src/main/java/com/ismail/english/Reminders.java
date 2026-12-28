@@ -65,27 +65,12 @@ public final class Reminders {
     /** Turns the reminders on or off and books or cancels the next one. */
     public static boolean setEnabled(Context context, boolean on) {
         prefs(context).edit().putBoolean(KEY_ON, on).putBoolean(KEY_SET, true).apply();
-        if (on) {
-            scheduleNext(context);
-        } else {
-            cancel(context);
-        }
+        scheduleNext(context);
         return on;
-    }
-
-    static void cancel(Context context) {
-        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (am == null) {
-            return;
-        }
-        am.cancel(pending(context));
     }
 
     /** Books the next reminder slot after now. Safe to call any number of times. */
     public static void scheduleNext(Context context) {
-        if (!enabled(context)) {
-            return;
-        }
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null) {
             return;

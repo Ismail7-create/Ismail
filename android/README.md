@@ -35,7 +35,7 @@ APK always carries whatever is on `main`.
   old one and keeps the saved words. Key alias `ismail`; the password is in
   `app/build.gradle`.
 - `.github/workflows/build-apk.yml` (repo root) — builds the APK on GitHub
-  Actions and publishes it as the release `v1.3.0-apk` (latest: `v1.7.0-apk`).
+  Actions and publishes it as the release `v1.3.0-apk` (latest: `v1.0.0-apk`).
 
 ## Releasing a new version
 
