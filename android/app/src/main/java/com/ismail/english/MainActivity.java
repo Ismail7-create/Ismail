@@ -3,11 +3,13 @@ package com.ismail.english;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
@@ -25,10 +27,17 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
 import org.json.JSONArray;
+import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -62,6 +71,22 @@ public class MainActivity extends Activity {
     private static final String BACK_JS =
             "(function(){try{return (window.__onBack&&window.__onBack())?1:0;}catch(e){return 0;}})()";
 
+    /** APK download states shared with the page. */
+    private static final int UP_IDLE = 0;
+    private static final int UP_DOWNLOADING = 1;
+    private static final int UP_READY = 2;
+    private static final int UP_FAILED = 3;
+    private static final String APK_MIME = "application/vnd.android.package-archive";
+    /** Last build the user was told about, so one build is announced once. */
+    private static final String PREF_NOTIFIED = "notified_build";
+
+    private volatile int upState = UP_IDLE;
+    private volatile int upPct = 0;
+    private volatile String upError = "";
+    private File upFile = null;
+    /** True while we wait for "install unknown apps" to be granted. */
+    private boolean pendingInstallRetry = false;
+
     private WebView web;
 
     /** Android's own text-to-speech engine. */
@@ -84,6 +109,7 @@ public class MainActivity extends Activity {
         Notify.ensureChannels(this);
         Reminders.scheduleNext(this);
         UpdateCheck.schedule(this);
+        cleanOldUpdate();
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .setDomain(HOST)
@@ -513,6 +539,51 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Posts the "new version" notification, at most once per build. */
+        @JavascriptInterface
+        public void checkUpdateNotice(String version, int build, String notes) {
+            notifyUpdate(version, build, notes);
+        }
+
+        /** Starts the APK download; the page gets __upProgress / __upReady / __upFailed. */
+        @JavascriptInterface
+        public void startUpdate(final String url, final String version) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    MainActivity.this.startUpdate(url, version);
+                }
+            });
+        }
+
+        /** Opens the installer for the APK that was already downloaded. */
+        @JavascriptInterface
+        public void openInstaller() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    installDownloaded();
+                }
+            });
+        }
+
+        /** The "install unknown apps" screen, when it is switched off. */
+        @JavascriptInterface
+        public void openInstallSettings() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    openUnknownSources();
+                }
+            });
+        }
+
+        /** "idle" / "downloading" / "ready" / "failed" plus the percentage. */
+        @JavascriptInterface
+        public String updateState() {
+            return updateStateJson();
+        }
+
         @JavascriptInterface
         public void exitApp() {
             runOnUiThread(new Runnable() {
@@ -521,6 +592,255 @@ public class MainActivity extends Activity {
                     finish();
                 }
             });
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Updates: tell him once, then download the APK and install it here   */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * One system notification per build, no matter how many times the check
+     * runs. The daily background worker writes the same preference, so the two
+     * never announce the same build twice.
+     */
+    private void notifyUpdate(String version, int build, String notes) {
+        if (build <= 0) {
+            return;
+        }
+        SharedPreferences prefs = Reminders.prefs(this);
+        if (prefs.getInt(PREF_NOTIFIED, 0) == build) {
+            return;
+        }
+        prefs.edit().putInt(PREF_NOTIFIED, build).apply();
+        String text = (notes == null || notes.trim().isEmpty())
+                ? "اضغط «تحديث» جوه التطبيق عشان تنزّلها، وتقدمك هيفضل زي ما هو."
+                : notes.trim() + " — اضغط «تحديث» جوه التطبيق.";
+        Notify.post(this, Notify.ID_UPDATE, Notify.CH_UPDATES,
+                "نسخة جديدة " + (version == null ? "" : version.trim()) + " من English Daily", text);
+    }
+
+    /** Downloads the release APK into the app's own folder and reports progress. */
+    private void startUpdate(String url, String version) {
+        if (url == null || !url.trim().toLowerCase(Locale.US).startsWith("https://")) {
+            failUpdate("لينك التحديث مش صح.");
+            return;
+        }
+        if (upState == UP_DOWNLOADING) {
+            return;
+        }
+        String clean = (version == null) ? "" : version.trim();
+        if (clean.isEmpty()) {
+            clean = "update";
+        }
+        final String name = "EnglishDaily-" + clean + ".apk";
+        final String address = url.trim();
+        upState = UP_DOWNLOADING;
+        upPct = 0;
+        upError = "";
+        js("window.__upProgress && window.__upProgress(0)");
+
+        Thread thread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection connection = null;
+                FileOutputStream out = null;
+                File part = null;
+                try {
+                    File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                    if (dir == null) {
+                        dir = new File(getFilesDir(), "updates");
+                    }
+                    if (!dir.exists() && !dir.mkdirs()) {
+                        failUpdate("مش قادر أجهّز مكان التنزيل.");
+                        return;
+                    }
+                    File target = new File(dir, name);
+                    part = new File(dir, name + ".part");
+                    if (part.exists()) {
+                        part.delete();
+                    }
+                    connection = (HttpURLConnection) new URL(address).openConnection();
+                    connection.setConnectTimeout(20000);
+                    connection.setReadTimeout(30000);
+                    connection.setInstanceFollowRedirects(true);
+                    connection.setRequestProperty("Accept", "application/octet-stream");
+                    connection.setRequestProperty("User-Agent", "EnglishDaily/" + versionName());
+                    connection.connect();
+                    int code = connection.getResponseCode();
+                    if (code != 200) {
+                        failUpdate("السيرفر رجّع خطأ (" + code + "). جرّب تاني بعد شوية.");
+                        return;
+                    }
+                    long total = connection.getContentLengthLong();
+                    InputStream in = connection.getInputStream();
+                    out = new FileOutputStream(part);
+                    byte[] buffer = new byte[16384];
+                    long done = 0;
+                    long lastPost = 0;
+                    int read;
+                    while ((read = in.read(buffer)) > 0) {
+                        out.write(buffer, 0, read);
+                        done += read;
+                        if (total > 0) {
+                            int pct = (int) (done * 100 / total);
+                            long now = System.currentTimeMillis();
+                            if (pct != upPct && now - lastPost > 150) {
+                                upPct = pct;
+                                lastPost = now;
+                                js("window.__upProgress && window.__upProgress(" + pct + ")");
+                            }
+                        }
+                    }
+                    out.flush();
+                    out.close();
+                    out = null;
+                    in.close();
+                    if (target.exists()) {
+                        target.delete();
+                    }
+                    if (!part.renameTo(target)) {
+                        failUpdate("مش قادر أحفظ الملف على الفون.");
+                        return;
+                    }
+                    if (target.length() < 100000) {
+                        target.delete();
+                        failUpdate("الملف اللي نزل مش سليم. جرّب تاني.");
+                        return;
+                    }
+                    upFile = target;
+                    upPct = 100;
+                    upState = UP_READY;
+                    js("window.__upReady && window.__upReady()");
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            installDownloaded();
+                        }
+                    });
+                } catch (Exception e) {
+                    failUpdate("التنزيل وقف. اتأكد من النت وجرّب تاني.");
+                } finally {
+                    if (out != null) {
+                        try {
+                            out.close();
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    if (connection != null) {
+                        connection.disconnect();
+                    }
+                    if (part != null && part.exists() && upState != UP_READY) {
+                        part.delete();
+                    }
+                }
+            }
+        }, "eng-update");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** Hands the downloaded APK to Android's installer (update over the old one). */
+    private void installDownloaded() {
+        File file = upFile;
+        if (file == null || !file.exists()) {
+            failUpdate("ملف التحديث مش موجود. نزّله تاني.");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            pendingInstallRetry = true;
+            js("window.__upNeedPermission && window.__upNeedPermission()");
+            openUnknownSources();
+            return;
+        }
+        try {
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file);
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, APK_MIME);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            failUpdate("مش قادر أفتح شاشة التثبيت. اسمح للتطبيق بتثبيت التطبيقات من الإعدادات وجرّب تاني.");
+        }
+    }
+
+    /** The phone's "install unknown apps" screen for this app. */
+    private void openUnknownSources() {
+        try {
+            Intent intent;
+            if (Build.VERSION.SDK_INT >= 26) {
+                intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+            } else {
+                intent = new Intent(Settings.ACTION_SECURITY_SETTINGS);
+            }
+            startActivity(intent);
+        } catch (Exception ignored) {
+            // no such screen on this phone
+        }
+    }
+
+    private void failUpdate(String message) {
+        upState = UP_FAILED;
+        upError = (message == null) ? "" : message;
+        String safe = upError.replace("\\", " ").replace("'", " ").replace("\n", " ");
+        js("window.__upFailed && window.__upFailed('" + safe + "')");
+    }
+
+    /** The download state as JSON, so the page can draw it after a restart. */
+    private String updateStateJson() {
+        String state = "idle";
+        if (upState == UP_DOWNLOADING) {
+            state = "downloading";
+        } else if (upState == UP_READY) {
+            state = "ready";
+        } else if (upState == UP_FAILED) {
+            state = "failed";
+        }
+        JSONObject json = new JSONObject();
+        try {
+            json.put("state", state);
+            json.put("pct", upPct);
+            json.put("error", upError);
+            json.put("allowed", Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls());
+        } catch (Exception ignored) {
+        }
+        return json.toString();
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** Deletes the APK of a version that is already installed, and stale parts. */
+    private void cleanOldUpdate() {
+        try {
+            File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir == null) {
+                return;
+            }
+            File[] files = dir.listFiles();
+            if (files == null) {
+                return;
+            }
+            String installed = versionName();
+            for (File file : files) {
+                String fileName = file.getName();
+                if (fileName.endsWith(".part")) {
+                    file.delete();
+                } else if (fileName.startsWith("EnglishDaily-") && fileName.endsWith(".apk")) {
+                    String version = fileName.substring("EnglishDaily-".length(), fileName.length() - 4);
+                    if (version.equals(installed)) {
+                        file.delete();
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // nothing to clean
         }
     }
 
@@ -578,6 +898,13 @@ public class MainActivity extends Activity {
         if (web != null) {
             web.onResume();
         }
+        // Every return to the app re-runs the version check (the page throttles it).
+        js("window.__appResume && window.__appResume()");
+        // Coming back from "install unknown apps": try the install again.
+        if (pendingInstallRetry && upFile != null && upFile.exists()) {
+            pendingInstallRetry = false;
+            installDownloaded();
+        }
     }
 
     /**
@@ -589,6 +916,12 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (web == null) {
             moveTaskToBack(true);
+            return;
+        }
+        // A real page navigation (privacy.html / LICENSE opened as a page) goes
+        // back to the app page instead of closing the app.
+        if (web.canGoBack()) {
+            web.goBack();
             return;
         }
         try {

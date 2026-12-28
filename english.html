@@ -123,13 +123,15 @@ button:active{transform:scale(.97)}
 .instbar span{flex:1;line-height:1.6}
 .instbar button{flex:0 0 auto;background:#fff;color:#3b2bd6;border:none;padding:9px 14px;border-radius:12px;font-weight:700;font-size:13px}
 .instbar button.xi{background:transparent;color:#fff;font-weight:400;font-size:16px;padding:4px 6px}
-.intro{position:fixed;inset:0;z-index:125;display:none;align-items:center;justify-content:center;padding:18px;background:radial-gradient(900px 500px at 50% 20%,#1b1436 0%,#08080f 65%);overflow:auto}
+.intro{position:fixed;inset:0;z-index:125;display:none;align-items:flex-start;justify-content:center;padding:18px;background:radial-gradient(900px 500px at 50% 20%,#1b1436 0%,#08080f 65%);overflow:auto}
 .intro.show{display:flex}
-.introbox{width:100%;max-width:440px;background:#0f0f18;border:1px solid #262636;border-radius:26px;padding:26px 20px 22px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.introbox{width:100%;max-width:440px;margin:auto;background:#0f0f18;border:1px solid #262636;border-radius:26px;padding:26px 20px 22px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6)}
 .introico{width:78px;height:78px;margin:0 auto;border-radius:22px;background:linear-gradient(135deg,#7c6bff,#4c1fd4);display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800;color:#fff;box-shadow:0 14px 34px rgba(109,92,255,.45)}
 .introbox h2{margin:18px 0 6px;font-size:21px;color:#fff}
 .introsub{margin:0 0 18px;font-size:13px;color:#8b90a8;line-height:1.9}
 .iflist{text-align:right}
+/* the update popup keeps its buttons on screen; the list scrolls inside */
+#uppop .iflist{max-height:30vh;overflow:auto;padding-inline-end:4px}
 .if{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #1e1e2c}
 .if:first-child{border-top:none}
 .ifi{flex:0 0 auto;font-size:19px;line-height:1.4}
@@ -154,6 +156,17 @@ button:active{transform:scale(.97)}
 <style>
 /* 1.4.0: the about screen and the settings sheet must never overlap or clip */
 .sheetbox{min-width:0}
+/* privacy / licence open inside the app, so the back button returns to where he was */
+#legal .sheetbox{height:88vh;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;padding:12px 12px 16px}
+.legalframe{flex:1 1 auto;width:100%;min-height:0;border:0;border-radius:16px;background:#08080f;margin:8px 0}
+/* update progress inside the popup */
+.upbar2{height:8px;border-radius:6px;background:#1b1b28;overflow:hidden;margin:12px 0 6px}
+.upfill{height:100%;background:linear-gradient(90deg,#7c6bff,#5b46ff);border-radius:6px;transition:width .2s}
+.uptxt{font-size:12.5px;color:#8b90a8;line-height:1.7}
+.uptxt.good{color:#5ed6a0}
+.uptxt.warn{color:#ffb27a}
+.about button.wabtn{border:0;background:#16a34a;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.about button.aboutlink{border:0;background:none;padding:0;font:inherit;cursor:pointer}
 .about{display:block;min-width:0;max-width:100%;overflow:hidden;text-align:center}
 .aboutname{display:block;line-height:1.5}
 .aboutrole{font-size:11px;color:#6b7190;margin-top:4px;letter-spacing:.4px;line-height:1.6}
@@ -298,6 +311,26 @@ function maybeAskNotifApp(){
   setTimeout(function(){ try{ br.askNotifications(); }catch(e){} }, 900);
 }
 
+/* ---------- privacy and licence, opened inside the app ---------- */
+function openLegal(kind){
+  const title = (kind === "license") ? "مصادر البيانات والترخيص" : "سياسة الخصوصية";
+  const src = (kind === "license") ? "./license.html" : "./privacy.html";
+  let el = document.getElementById("legal");
+  if(!el){ el = document.createElement("div"); el.id = "legal"; el.className = "sheet"; document.body.appendChild(el); }
+  el.innerHTML = '<div class="sheetbox">' +
+    '<div class="sheettop"><b>' + title + '</b><button class="xbtn" onclick="closeLegal()">✕</button></div>' +
+    '<iframe class="legalframe" src="' + src + '?t=' + Date.now() + '" title="' + title + '"></iframe>' +
+    '<div class="srow"><button class="ghost" onclick="closeLegal()">رجوع للتطبيق</button></div>' +
+    '</div>';
+  el.style.display = "flex";
+  requestAnimationFrame(function(){ el.classList.add("show"); });
+}
+function closeLegal(){
+  const el = document.getElementById("legal"); if(!el) return;
+  el.classList.remove("show");
+  setTimeout(function(){ el.style.display = "none"; el.innerHTML = ""; }, 220);
+}
+
 /* ---------- the phone's back button ---------- */
 function elShown(id){
   const el = document.getElementById(id);
@@ -307,8 +340,13 @@ function elShown(id){
 }
 window.__onBack = function(){
   try{
-    // privacy / license page: step back to the app instead of leaving it
-    if(!/english\.html$/.test(location.pathname)){ history.back(); return true; }
+    // privacy / licence sheet: close it and stay exactly where he was
+    if(elShown("legal")){ closeLegal(); return true; }
+    // a privacy / licence page opened as a real page: step back, never close the app
+    if(!/english\.html$/.test(location.pathname)){
+      if(history.length > 1){ history.back(); } else { location.replace("./english.html"); }
+      return true;
+    }
     if(elShown("intro")){ closeIntro(); return true; }
     if(elShown("uppop")){ closeUpPop(); return true; }
     if(elShown("perms")){ closePerms(); return true; }
@@ -931,12 +969,21 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.5.0";
-const BUILD = 16;
+const VERSION = "1.6.0";
+const BUILD = 17;
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
+  {v:"1.6.0", b:17, d:"28 ديسمبر 2026", items:[
+    "التحديث بقى من جوه التطبيق: زرار «تحديث» بينزّل النسخة الجديدة ويوريك النسبة، وبعدها بيفتح شاشة التثبيت على طول",
+    "أول ما تفتح التطبيق بالنت بيتأكد من النسخة لوحده، ولو فيه جديد بيوصلك إشعار على شاشة الفون + بوباب جوه التطبيق",
+    "الإشعار بييجي مرة واحدة لكل نسخة، مش كل مرة تفتح التطبيق",
+    "سياسة الخصوصية ومصادر البيانات بقوا جوه التطبيق: زرار الرجوع بيقفلهم ويرجّعك لنفس المكان اللي كنت فيه",
+    "زرار الرجوع في الفون بيرجع خطوة لورا بدل ما يقفل التطبيق لو الصفحة اتغيّرت",
+    "لو التنزيل فصل، رسالة واضحة وزرار «أعد المحاولة»",
+    "لو التثبيت من مصدر غير معروف مقفول، التطبيق بيوديك على الإعدادات ويرجع يكمّل التثبيت لوحده"
+  ]},
   {v:"1.5.0", b:16, d:"28 ديسمبر 2026", items:[
     "إشعارات حقيقية: تذكير ٣ مرات في اليوم (٩ الصبح، ٣ العصر، ٩ بالليل) برسايل مختلفة كل مرة",
     "إشعار «نسخة جديدة» بيوصلك حتى لو التطبيق مقفول، وأول ما تفتح التطبيق بالنت",
@@ -1073,8 +1120,8 @@ function openSettings(){
       '<div class="aboutrole">English Daily</div>' +
       '<div class="abouttxt">تطبيق تعلّم إنجليزي عربي، مبني حوالين كلام الشغل والحياة اليومية، وبيعمل أوفلاين بالكامل.</div>' +
       '<a class="wabtn" href="https://wa.me/201026458542" target="_blank" rel="noopener">تواصل معايا على واتساب</a>' +
-      '<a class="wabtn" href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>' +
-      '<a class="aboutlink" href="./LICENSE.md" target="_blank" rel="noopener">مصادر البيانات والترخيص</a>' +
+      '<button type="button" class="wabtn" onclick="openLegal(\'privacy\')">سياسة الخصوصية</button>' +
+      '<button type="button" class="aboutlink" onclick="openLegal(\'license\')">مصادر البيانات والترخيص</button>' +
       '<div class="cright">© ٢٠٢٦ إسماعيل أحمد — كل الحقوق محفوظة</div></div>' +
 
     '<div class="verline">الإصدار ' + VERSION + '</div>' +
@@ -1366,7 +1413,7 @@ setTimeout(checkWhatsNew, 3000);
 </script>
 <div class="foot"><span>م/ إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
 <div id="sheet" class="sheet"></div>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=33",{updateViaCache:"none"});});}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=34",{updateViaCache:"none"});});}</script>
 <script>
 /* ---------- update popup, permissions, notifications ---------- */
 const META_CACHE = "eng-meta-v1";
@@ -1378,35 +1425,130 @@ function isNewer(j){
   if(typeof j.build === "number" && typeof BUILD === "number") return j.build > BUILD;
   return !!j.version && j.version !== VERSION;
 }
-function startupUpdateCheck(){
+let lastUpCheckAt = 0;
+function startupUpdateCheck(force){
+  const now = Date.now();
+  if(force !== true && now - lastUpCheckAt < 15000) return;
+  lastUpCheckAt = now;
   fetch(versionUrl() + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
-    if(isNewer(j)) showUpdatePopup(j);
+    if(!isNewer(j)) return;
+    upInfo = j;
+    showUpdatePopup(j);
+    // one real system notification per build; the app side keeps the count
+    const br = bridge();
+    if(br && br.checkUpdateNotice){
+      try{ br.checkUpdateNotice(String(j.version || ""), parseInt(j.build, 10) || 0, String(j.notes || "")); }catch(e){}
+    }
   }).catch(function(){});
 }
 function showUpdatePopup(j){
+  if(j) upInfo = j;
   var el = document.getElementById("uppop");
   if(!el){ el = document.createElement("div"); el.id = "uppop"; el.className = "intro"; document.body.appendChild(el); }
   var feats = "";
   var ch = null;
-  try{ ch = CHANGELOG.filter(function(c){ return c.v === j.version; })[0]; }catch(e){}
+  try{ ch = CHANGELOG.filter(function(c){ return c.v === (upInfo && upInfo.version); })[0]; }catch(e){}
   if(ch && ch.items){
     ch.items.forEach(function(it){ feats += '<div class="if"><span class="ifi">✅</span><div class="ift"><b>' + esc2(it) + '</b></div></div>'; });
   } else {
-    feats = '<div class="if"><span class="ifi">✅</span><div class="ift"><b>' + esc2(j.notes || "تحسينات وتحديثات") + '</b></div></div>';
+    feats = '<div class="if"><span class="ifi">✅</span><div class="ift"><b>' + esc2((upInfo && upInfo.notes) || "تحسينات وتحديثات") + '</b></div></div>';
   }
   el.innerHTML = '<div class="introbox">' +
     '<div class="introico">🎉</div>' +
     '<h2>تحديث جديد</h2>' +
-    '<p class="introsub">' + (inApp() ? "وصلت نسخة جديدة. نزّلها من صفحة التحميل وثبّتها فوق القديمة، وتقدمك هيفضل زي ما هو:" : "وصلت نسخة جديدة من التطبيق. دي الحاجات اللي اتضافت:") + '</p>' +
+    '<p class="introsub">' + (inApp() ? "وصلت نسخة جديدة. التحديث بيتم جوه التطبيق، وتقدمك هيفضل زي ما هو:" : "وصلت نسخة جديدة من التطبيق. دي الحاجات اللي اتضافت:") + '</p>' +
     '<div class="iflist">' + feats + '</div>' +
-    '<div class="introver">النسخة الجديدة ' + esc2(j.version || "") + '</div>' +
-    (inApp()
-      ? '<button class="pri introbtn" onclick="openUpdatePage()">نزّل التحديث</button>'
-      : '<button class="pri introbtn" onclick="doUpdate()">تحديث</button>') +
+    '<div class="introver">النسخة الجديدة ' + esc2((upInfo && upInfo.version) || "") + '</div>' +
+    '<div id="upstat"></div>' +
+    '<div id="upbtns"></div>' +
     '<div class="row" style="max-width:none;margin-top:10px"><button onclick="closeUpPop()">إلغاء</button></div>' +
     '</div>';
   el.classList.add("show");
+  if(!inApp()){ renderUpState("browser", 0, ""); return; }
+  const st = upState();
+  if(st.state === "downloading") renderUpState("downloading", st.pct, "");
+  else if(st.state === "ready") renderUpState("ready", 100, "");
+  else if(st.state === "failed") renderUpState("failed", 0, st.error);
+  else renderUpState("idle", 0, "");
 }
+
+/* ---------- the in-app update: download here, install here ---------- */
+function upBridge(){
+  const br = bridge();
+  return (br && typeof br.startUpdate === "function") ? br : null;
+}
+function upState(){
+  const br = upBridge();
+  if(!br || typeof br.updateState !== "function") return {state:"idle", pct:0, error:"", allowed:true};
+  try{ return JSON.parse(br.updateState() || "{}"); }catch(e){ return {state:"idle", pct:0, error:"", allowed:true}; }
+}
+function startAppUpdate(){
+  const br = upBridge();
+  if(!br){ openUpdatePage(); return; }
+  const url = (upInfo && upInfo.apk) ? String(upInfo.apk) : "";
+  if(!url){ renderUpState("failed", 0, "مفيش لينك تحديث لسه. جرّب تاني بعد شوية."); return; }
+  renderUpState("downloading", 0, "");
+  try{ br.startUpdate(url, String((upInfo && upInfo.version) || "")); }
+  catch(e){ renderUpState("failed", 0, "مش قادر أبدأ التنزيل. جرّب تاني."); }
+}
+function openInstaller(){
+  const br = upBridge();
+  if(!br || typeof br.openInstaller !== "function") return;
+  try{ br.openInstaller(); }catch(e){}
+}
+function allowInstall(){
+  const br = upBridge();
+  if(!br || typeof br.openInstallSettings !== "function") return;
+  try{ br.openInstallSettings(); }catch(e){}
+}
+function renderUpState(state, pct, msg){
+  const stat = $("upstat"), btns = $("upbtns");
+  if(!stat || !btns) return;
+  if(state === "browser"){
+    stat.innerHTML = "";
+    btns.innerHTML = '<button class="pri introbtn" onclick="doUpdate()">تحديث</button>';
+    return;
+  }
+  if(state === "downloading"){
+    const p = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    stat.innerHTML = '<div class="upbar2"><div class="upfill" style="width:' + p + '%"></div></div>' +
+      '<div class="uptxt">جاري تنزيل التحديث… ' + p + '%</div>';
+    btns.innerHTML = '<button class="introbtn" onclick="closeUpPop()">كمّل في الخلفية</button>';
+    return;
+  }
+  if(state === "ready"){
+    stat.innerHTML = '<div class="uptxt good">التحديث اتنزّل ✓ دوس «افتح التثبيت» ووافق على التثبيت فوق النسخة القديمة.</div>';
+    btns.innerHTML = '<button class="pri introbtn" onclick="openInstaller()">افتح التثبيت</button>';
+    return;
+  }
+  if(state === "permission"){
+    stat.innerHTML = '<div class="uptxt warn">محتاج تسمح للتطبيق إنه يثبّت تطبيقات. دوّس «اسمح» وشغّل الخيار، وبعدها ارجع للتطبيق والتثبيت هيفتح لوحده.</div>';
+    btns.innerHTML = '<button class="pri introbtn" onclick="allowInstall()">اسمح بالتثبيت</button>';
+    return;
+  }
+  if(state === "failed"){
+    stat.innerHTML = '<div class="uptxt warn">' + esc2(msg || "التنزيل فشل. اتأكد من النت وجرّب تاني.") + '</div>';
+    btns.innerHTML = '<button class="pri introbtn" onclick="startAppUpdate()">أعد المحاولة</button>';
+    return;
+  }
+  stat.innerHTML = '<div class="uptxt">التنزيل والتثبيت بيتم جوه التطبيق، وتقدمك هيفضل زي ما هو.</div>';
+  btns.innerHTML = '<button class="pri introbtn" onclick="startAppUpdate()">تحديث</button>';
+}
+window.__upProgress = function(p){ renderUpState("downloading", p, ""); };
+window.__upReady = function(){ renderUpState("ready", 100, ""); };
+window.__upFailed = function(msg){ renderUpState("failed", 0, msg || ""); };
+window.__upNeedPermission = function(){ renderUpState("permission", 0, ""); };
+/* every return to the app: check again, and redraw the download state */
+window.__appResume = function(){
+  if(!inApp()) return;
+  setTimeout(startupUpdateCheck, 300);
+  const el = document.getElementById("uppop");
+  if(el && el.classList.contains("show")){
+    const st = upState();
+    if(st.state === "downloading") renderUpState("downloading", st.pct, "");
+    else if(st.state === "ready") renderUpState("ready", 100, "");
+  }
+};
 function closeUpPop(){
   var el = document.getElementById("uppop"); if(!el) return;
   el.classList.remove("show");

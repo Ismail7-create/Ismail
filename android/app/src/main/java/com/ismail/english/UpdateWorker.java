@@ -48,7 +48,7 @@ public class UpdateWorker extends Worker {
             }
             Notify.post(context, Notify.ID_UPDATE, Notify.CH_UPDATES,
                     "نسخة جديدة " + remoteVersion + " من English Daily",
-                    "افتح التطبيق واضغط «التحميل» عشان تجيبها، وتقدمك هيفضل زي ما هو.");
+                    "افتح التطبيق واضغط «تحديث» عشان تنزّلها، وتقدمك هيفضل زي ما هو.");
             prefs.edit().putInt(KEY_NOTIFIED, remoteBuild).apply();
             return Result.success();
         } catch (Exception e) {
