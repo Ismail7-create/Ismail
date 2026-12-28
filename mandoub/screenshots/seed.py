@@ -82,7 +82,18 @@ SEED = """(function(){
     photoDirUrl: function(){ return 'photos/'; },
     listPhotos: function(){ return '[\\"demo.jpg\\"]'; },
     pick: function(){},
-    deletePhoto: function(){}
+    deletePhoto: function(){},
+    // the stand-in reading of the demo strip
+    ocr: function(name, tok){
+      setTimeout(function(){
+        window.MandoubPhoto.onOcr(tok, {ok:true, found:true, waybill:'45231',
+          name:'أحمد سيد', phone:'01012345678', amount:'1250.00',
+          raw:'45231 أحمد سيد 01012345678 1,250.00'});
+      }, 120);
+    },
+    checkUpdate: function(){},
+    startUpdate: function(){},
+    installUpdate: function(){}
   };
   var DATA = %s;
   try { localStorage.setItem('mandoub.v1', JSON.stringify(DATA)); } catch(e){}
@@ -90,7 +101,22 @@ SEED = """(function(){
   function press(sel, keys){ keys.forEach(function(k){
       var b = document.querySelector(sel + ' [data-k="' + k + '"]'); if (b) b.click(); }); }
   function run(){
-    if (shot === 'add') {
+    var sp = document.getElementById('splash');
+    if (sp) sp.style.display = 'none';
+    if (shot === 'ocr') {
+      document.getElementById('tab-add').click();
+      setTimeout(function(){
+        if (window.Mandoub && window.Mandoub.photo) window.Mandoub.photo('demo.jpg');
+      }, 120);
+    } else if (shot === 'whatsnew') {
+      document.querySelector('[data-go="settings"]').click();
+      setTimeout(function(){ document.getElementById('whatsnew-open').click(); }, 120);
+    } else if (shot === 'privacy') {
+      document.querySelector('[data-go="settings"]').click();
+      setTimeout(function(){ document.getElementById('privacy-open').click(); }, 120);
+    } else if (shot === 'splash') {
+      sp.style.display = '';
+    } else if (shot === 'add') {
       document.getElementById('tab-add').click();
       setTimeout(function(){
         document.getElementById('f-waybill').value = '45231';

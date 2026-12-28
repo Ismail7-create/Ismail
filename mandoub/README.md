@@ -4,9 +4,16 @@ Android app for a delivery rep (مندوب توصيل): records the day's orders
 collected, the commission and the day's expenses, and adds them up for the month.
 Arabic, RTL, big buttons, and it works with no network at all.
 
-- Package `com.ismail.mandoub`, versionName `1.1.0`, versionCode `2`, minSdk 21, targetSdk 34.
-- **No device permissions** are declared or used: no camera, no storage, no
-  internet, no location. (The manifest carries one self-signed, app-internal
+- Package `com.ismail.mandoub`, versionName `1.2.0`, versionCode `3`, minSdk 21, targetSdk 34.
+- **Reading a line (OCR).** Tesseract 5 with two models inside the APK
+  (`assets/tessdata/ara.traineddata` + `eng.traineddata`), copied into the
+  app's private folder on first use. The Arabic model reads the customer's
+  name, the English model reads the numbers; a field is only filled when the
+  reading is clear.
+- **Permissions:** `INTERNET` (only «تحقق من التحديثات»: it reads one
+  `version.json` and downloads the APK) and `REQUEST_INSTALL_PACKAGES` (handing
+  that APK to the phone's installer). Everything else works offline: no camera
+  permission, no storage, no location. (The manifest carries one self-signed, app-internal
   entry, `com.ismail.mandoub.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, which
   AndroidX adds for its own broadcast receivers. It grants nothing outside the
   app and the user is never asked for it.)

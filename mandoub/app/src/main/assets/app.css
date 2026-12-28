@@ -434,3 +434,103 @@ b{font-weight:700}
   animation:toastin .18s ease-out;
 }
 @keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* ============================================================
+   شاشة البداية — نفس شكل شاشة الترحيب في التطبيق اللي فات:
+   كلمة ترحيب فوق، لوجو واسم في النص، وسطر Made by تحت.
+   ============================================================ */
+.splash{
+  position:fixed;inset:0;z-index:120;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(900px 520px at 50% 30%,#EAF6F1 0%,#F3F6F8 62%);
+  transition:opacity .5s ease;
+}
+.splash.hide{opacity:0;pointer-events:none}
+.splash-welcome{
+  position:absolute;top:13%;left:0;right:0;text-align:center;
+  font-size:20px;font-weight:800;letter-spacing:2px;
+  background:linear-gradient(90deg,#0F7B5A,#57B394);
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:#0F7B5A;
+  animation:fadein .9s ease both;
+}
+@keyframes fadein{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.splash-logo{
+  width:132px;height:132px;border-radius:34px;color:#fff;
+  background:linear-gradient(135deg,#149171,#0A5B43);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 18px 46px rgba(15,123,90,.32);
+  animation:pop .7s cubic-bezier(.2,.9,.3,1.4) both;
+}
+@keyframes pop{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+.splash-title{margin-top:22px;font-size:27px;font-weight:800;color:var(--ink);letter-spacing:.3px}
+.splash-sub{margin-top:8px;font-size:14px;color:var(--muted)}
+.splash-made{
+  position:absolute;bottom:calc(38px + env(safe-area-inset-bottom));
+  text-align:center;font-size:13px;color:var(--muted);line-height:1.9;direction:ltr;
+}
+.splash-made b{color:var(--ink-soft);font-weight:800}
+
+/* ---------- قراءة الصورة ---------- */
+.ocr-strip{
+  border:1px solid var(--line);border-radius:14px;background:#fff;
+  padding:6px;margin-bottom:12px;display:flex;justify-content:center;
+}
+.ocr-strip img{max-width:100%;max-height:120px;border-radius:10px;object-fit:contain}
+.ocr-raw{
+  margin-top:10px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid var(--line);
+  font-size:12.5px;color:var(--ink-soft);line-height:1.8;white-space:pre-wrap;
+  direction:rtl;max-height:140px;overflow:auto;
+}
+.photo-reading{
+  font-size:12.5px;color:var(--muted);font-weight:700;margin-top:8px;text-align:center;
+}
+.photo-reading.busy{color:var(--green)}
+.photo-read-btn{margin-top:8px;width:100%}
+
+/* ---------- أكتر من نوع على المصروف ---------- */
+.chips .chip.multi{position:relative;padding-inline-end:26px}
+.chips .chip.multi::after{
+  content:"+";position:absolute;inset-inline-end:9px;top:50%;transform:translateY(-50%);
+  font-size:13px;font-weight:800;color:var(--muted);
+}
+.chips .chip.multi.on::after{content:"✓";color:var(--green-dark)}
+.chips-hint{font-size:12px;color:var(--muted);margin:-6px 0 12px}
+
+/* ---------- الجديد في النسخة ---------- */
+.wn-ver{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;margin-bottom:2px}
+.wn-tag{font-size:11px;font-weight:800;color:#fff;background:var(--green);padding:3px 8px;border-radius:8px}
+.wn-date{font-size:12px;color:var(--muted);margin-bottom:10px}
+.wn-ul{margin:0;padding-inline-start:18px}
+.wn-ul li{font-size:13.5px;line-height:1.85;color:var(--ink-soft);margin-bottom:2px}
+
+/* ---------- بانر التحديث على الشاشة الرئيسية ---------- */
+.update-banner{
+  display:flex;align-items:center;gap:10px;width:calc(100% - 28px);margin:0 14px 12px;
+  padding:12px 14px;border-radius:16px;text-align:right;
+  background:linear-gradient(135deg,#0F7B5A,#0A5B43);color:#fff;
+  box-shadow:0 8px 22px rgba(15,123,90,.26);
+}
+.update-banner-ico{
+  width:26px;height:26px;border-radius:9px;background:rgba(255,255,255,.2);
+  display:grid;place-items:center;font-size:15px;font-weight:800;flex:0 0 auto;
+}
+.update-banner-text{flex:1;font-size:13.5px;font-weight:800}
+.update-banner-go{
+  font-size:12.5px;font-weight:800;background:#fff;color:var(--green-dark);
+  padding:6px 12px;border-radius:10px;
+}
+
+/* ---------- شريط نزول التحديث ---------- */
+.update-bar{height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin:10px 0 6px}
+.update-bar i{display:block;height:100%;width:0;background:var(--green);transition:width .2s linear}
+
+/* ---------- سياسة الخصوصية ---------- */
+.policy p{font-size:13.5px;line-height:1.95;color:var(--ink-soft);margin:0 0 12px}
+.policy b{color:var(--ink)}
+
+/* ---------- رقم الفون في كارت الأوردر ---------- */
+.row-phone{
+  display:inline-block;margin-inline-start:8px;font-size:12px;font-weight:700;
+  color:var(--muted);direction:ltr;
+}

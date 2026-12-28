@@ -2,10 +2,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      No permissions at all. The app has no internet access, no storage, no
-      location, no contacts. Everything it shows comes from inside the APK and
-      everything it saves stays in the app's own private storage on the phone.
+      The app works with no network at all: every screen comes from inside the
+      APK and every order stays in the app's own storage on the phone.
+
+      INTERNET is used by one thing only: «تحقق من التحديثات», which the rep
+      presses himself. It reads one small version.json, and when there is a
+      newer build it downloads the APK and hands it to the phone's installer —
+      the browser is never opened.
+      REQUEST_INSTALL_PACKAGES is that installer step; the phone asks the rep
+      to allow it the first time.
     -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="false"

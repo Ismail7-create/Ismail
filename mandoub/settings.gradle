@@ -9,6 +9,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Tesseract4Android (the offline OCR engine) is published here.
+        maven { url 'https://jitpack.io' }
     }
 }
 rootProject.name = "Mandoub"

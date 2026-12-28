@@ -4,6 +4,8 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.provider.Settings;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -38,6 +40,9 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Random;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * «المندوب» — حساب اليومية للمندوب.
@@ -88,6 +93,19 @@ public class MainActivity extends Activity {
     private Uri cameraUri;
     private File cropTmp;
     private String pendingToken;
+
+    /**
+     * Reading a strip is a second of work: it runs on its own thread so the
+     * page never freezes, and one at a time, because Tesseract is not
+     * re-entrant.
+     */
+    private final ExecutorService ocrThread = Executors.newSingleThreadExecutor();
+
+    /** The update check and the download run here, never on the page's thread. */
+    private final ExecutorService netThread = Executors.newSingleThreadExecutor();
+    private static final String APK_MIME = "application/vnd.android.package-archive";
+    private File updateFile;
+    private boolean installPending;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -302,6 +320,112 @@ public class MainActivity extends Activity {
             File f = new File(photoDir, name);
             if (f.isFile()) f.delete();
         }
+
+        /**
+         * Reads one stored photo and answers in
+         * window.MandoubPhoto.onOcr(token, json). All of it is on the phone:
+         * the two language models are inside the APK.
+         */
+        @JavascriptInterface
+        public void ocr(final String name, final String token) {
+            if (!isPhotoName(name)) {
+                jsOcr(token, "{\"ok\":false,\"error\":\"badname\"}");
+                return;
+            }
+            final File file = new File(photoDir, name);
+            if (!file.isFile()) {
+                jsOcr(token, "{\"ok\":false,\"error\":\"nophoto\"}");
+                return;
+            }
+            ocrThread.execute(new Runnable() {
+                @Override
+                public void run() {
+                    String json;
+                    try {
+                        Ocr.ensureModels(MainActivity.this);
+                        json = Ocr.read(file).toString();
+                    } catch (Throwable t) {
+                        json = "{\"ok\":false,\"error\":\"read\"}";
+                    }
+                    jsOcr(token, json);
+                }
+            });
+        }
+
+        /** Is there a newer build? Answers in window.MandoubUpdate.onCheck(json). */
+        @JavascriptInterface
+        public void checkUpdate() {
+            netThread.execute(new Runnable() {
+                @Override
+                public void run() {
+                    String json;
+                    try {
+                        JSONObject remote = Updater.fetchVersion();
+                        int mine = 0;
+                        try {
+                            PackageInfo pi = getPackageManager()
+                                    .getPackageInfo(getPackageName(), 0);
+                            mine = pi.versionCode;
+                        } catch (Exception ignored) {
+                        }
+                        int build = remote.optInt("build", remote.optInt("versionCode", 0));
+                        json = new JSONObject()
+                                .put("ok", true)
+                                .put("version", remote.optString("version", ""))
+                                .put("build", build)
+                                .put("current", mine)
+                                .put("newer", build > mine)
+                                .put("apk", remote.optString("apk", ""))
+                                .put("notes", remote.optString("notes", ""))
+                                .toString();
+                    } catch (Throwable t) {
+                        json = "{\"ok\":false,\"error\":\"net\"}";
+                    }
+                    jsUpdate("onCheck", json);
+                }
+            });
+        }
+
+        /** Downloads the new APK and hands it to the phone's installer. */
+        @JavascriptInterface
+        public void startUpdate(final String url, final String version) {
+            netThread.execute(new Runnable() {
+                @Override
+                public void run() {
+                    File dir = new File(getCacheDir(), "updates");
+                    String name = "Mandoub-" + (version == null || version.trim().isEmpty()
+                            ? "update" : version.trim()) + ".apk";
+                    try {
+                        updateFile = Updater.download(url, dir, name, new Updater.Progress() {
+                            @Override
+                            public void onPercent(int pct) {
+                                jsUpdate("onProgress", String.valueOf(pct));
+                            }
+                        });
+                        jsUpdate("onReady", "{}");
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                installUpdate();
+                            }
+                        });
+                    } catch (Throwable t) {
+                        jsUpdate("onFailed", JSONObject.quote("التنزيل وقف. اتأكد من النت وجرّب تاني."));
+                    }
+                }
+            });
+        }
+
+        /** Tries the install again, after the rep allowed it in the settings. */
+        @JavascriptInterface
+        public void installUpdate() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    MainActivity.this.installUpdate();
+                }
+            });
+        }
     }
 
     private void startPick(String kind, String token) {
@@ -421,6 +545,87 @@ public class MainActivity extends Activity {
             pendingToken = null;
             jsResult(token, null, "save");
         }
+    }
+
+    /** Hands the downloaded APK to Android's installer (an update over the old one). */
+    private void installUpdate() {
+        File file = updateFile;
+        if (file == null || !file.isFile()) {
+            jsUpdate("onFailed", JSONObject.quote("ملف التحديث مش موجود. نزّله تاني."));
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            installPending = true;
+            jsUpdate("onNeedPermission", "{}");
+            openUnknownSources();
+            return;
+        }
+        try {
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".photofiles", file);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, APK_MIME);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            jsUpdate("onFailed", JSONObject.quote("مش قادر أفتح شاشة التثبيت. اسمح للتطبيق بتثبيت التطبيقات وجرّب تاني."));
+        }
+    }
+
+    /** The phone's «تثبيت تطبيقات مجهولة» screen for this app. */
+    private void openUnknownSources() {
+        try {
+            Intent i;
+            if (Build.VERSION.SDK_INT >= 26) {
+                i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                i.setData(Uri.parse("package:" + getPackageName()));
+            } else {
+                i = new Intent(Settings.ACTION_SECURITY_SETTINGS);
+            }
+            startActivity(i);
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (installPending && updateFile != null
+                && getPackageManager().canRequestPackageInstalls()) {
+            installPending = false;
+            installUpdate();
+        }
+    }
+
+    private void jsUpdate(String fn, String payload) {
+        final WebView v = web;
+        if (v == null) return;
+        final String js = "window.MandoubUpdate&&window.MandoubUpdate." + fn + "(" + payload + ")";
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    v.evaluateJavascript(js, null);
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+    }
+
+    /** Hands the reading back to the page. */
+    private void jsOcr(String token, String json) {
+        final WebView v = web;
+        if (v == null) return;
+        final String js = "window.MandoubPhoto&&window.MandoubPhoto.onOcr("
+                + JSONObject.quote(token == null ? "" : token) + "," + json + ")";
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    v.evaluateJavascript(js, null);
+                } catch (Throwable ignored) {
+                }
+            }
+        });
     }
 
     /** Hands the answer back to the page. */

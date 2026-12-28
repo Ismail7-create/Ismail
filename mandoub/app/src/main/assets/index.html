@@ -9,6 +9,17 @@
 </head>
 <body>
 
+<!-- ============ البداية ============ -->
+<div class="splash" id="splash">
+  <div class="splash-welcome">مرحبا</div>
+  <div class="splash-logo" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="66" height="66"><path d="M12 2.6 3.8 6.9v10.2L12 21.4l8.2-4.3V6.9L12 2.6Z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.9 7 12 11.3 20.1 7M12 11.3v10" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+  </div>
+  <div class="splash-title">المندوب</div>
+  <div class="splash-sub">حساب اليومية والمصاريف</div>
+  <div class="splash-made">Made by<br><b>Eng. Ismail Ahmed</b></div>
+</div>
+
 <!-- ============ اليوم ============ -->
 <section class="view is-active" id="view-home">
   <header class="topbar">
@@ -27,6 +38,12 @@
       <button class="ghost-btn" id="next-day" aria-label="اليوم التالي">‹</button>
     </div>
   </header>
+
+  <button class="update-banner" id="update-banner" hidden>
+    <span class="update-banner-ico">↓</span>
+    <span class="update-banner-text" id="update-banner-text">فيه نسخة جديدة</span>
+    <span class="update-banner-go">حدّث</span>
+  </button>
 
   <div class="hero">
     <div class="hero-label">إجمالي التحصيل</div>
@@ -115,7 +132,7 @@
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.8v2.4M12 18.8v2.4M4.5 12H2.1M21.9 12h-2.4M6.4 6.4 4.7 4.7M19.3 19.3l-1.7-1.7M17.6 6.4l1.7-1.7M4.7 19.3l1.7-1.7" stroke="currentColor" stroke-width="1.7" fill="none"/></svg>
       </span>
-      <div class="brand-text"><b>الإعدادات</b><small>العمولة والنسخ الاحتياطي</small></div>
+      <div class="brand-text"><b>الإعدادات</b><small>العمولة والتحديثات والبيانات</small></div>
     </div>
   </header>
 
@@ -133,6 +150,21 @@
   </div>
 
   <div class="card">
+    <div class="card-title">التحديثات</div>
+    <p class="card-sub">بيتأكد من آخر نسخة، ولو فيه جديد بينزّلها ويتثبتها من جوه التطبيق.</p>
+    <button class="primary-btn" id="check-update">تحقق من التحديثات</button>
+    <div class="update-bar" id="update-bar" hidden><i id="update-bar-fill"></i></div>
+    <div class="hint" id="update-hint"></div>
+    <button class="outline-btn" id="update-install" hidden>ثبّت النسخة الجديدة</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">الجديد في النسخة</div>
+    <p class="card-sub">كل اللي اتضاف في آخر تحديث.</p>
+    <button class="outline-btn" id="whatsnew-open">اعرض الجديد</button>
+  </div>
+
+  <div class="card">
     <div class="card-title">نسخة احتياطية</div>
     <p class="card-sub">كود بيحمل كل الأوردرات والمصاريف. احفظه في مكان آمن، وبيه ترجّع بياناتك على أي فون.</p>
     <div class="btn-row">
@@ -145,19 +177,54 @@
     </div>
   </div>
 
+  <div class="card">
+    <div class="card-title">حول</div>
+    <div class="about-card">
+      <div class="about-logo">المندوب</div>
+      <div class="about-line">الإصدار <b id="about-version">1.2.0</b></div>
+      <div class="about-line">شغّال أوفلاين — كل حاجة على فونك، ومفيش حساب ولا إعلانات.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">سياسة الخصوصية</div>
+    <p class="card-sub">بياناتك على فونك بس، ومفيش حاجة بتتبعت لحد.</p>
+    <button class="outline-btn" id="privacy-open">اقرأ السياسة</button>
+  </div>
+
   <div class="card danger-card">
     <div class="card-title">تصفير البيانات</div>
     <p class="card-sub">بيمسح كل الأوردرات والمصاريف من الفون. اعمل نسخة احتياطية الأول.</p>
     <button class="danger-btn" id="wipe-open">مسح كل البيانات</button>
   </div>
-
-  <div class="card about-card">
-    <div class="about-logo">المندوب</div>
-    <div class="about-line">الإصدار <b id="about-version">1.1.0</b></div>
-    <div class="about-line">شغّال أوفلاين تمامًا — مفيش إنترنت ولا حساب ولا صلاحيات.</div>
-    <div class="about-line muted">اتعمل لـ My Way</div>
-  </div>
 </section>
+
+<!-- ============ سياسة الخصوصية ============ -->
+<div class="sheet-backdrop" id="privacy-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="privacy-title">
+    <div class="sheet-head">
+      <button class="close-btn" id="privacy-close" aria-label="إغلاق">✕</button>
+      <h3 id="privacy-title">سياسة الخصوصية</h3>
+      <span></span>
+    </div>
+    <div class="sheet-body">
+      <div class="policy">
+        <p><b>كل بياناتك على فونك.</b> الأوردرات والمصاريف وصور الأسطر بتتخزن جوه مساحة التطبيق على الفون، ومفيش نسخة منها على أي سيرفر.</p>
+        <p><b>مفيش حساب ولا تسجيل.</b> التطبيق مش بيسأل عن اسمك ولا إيميلك ولا رقمك عشان يشتغل.</p>
+        <p><b>مفيش إعلانات ولا تتبع.</b> مفيش أي حاجة بتتبعت لأي شركة، ومفيش أدوات تحليل.</p>
+        <p><b>الإنترنت.</b> التطبيق شغّال من غيره خالص. الإنترنت بيتستخدم في حاجة واحدة بس: لما تضغط «تحقق من التحديثات» بيقرا ملف صغير فيه رقم آخر نسخة، ولو فيه نسخة أحدث بينزّل التطبيق نفسه. مفيش أي بيانات عن أوردراتك أو صورك بتتبعت.</p>
+        <p><b>الكاميرا والصور.</b> التصوير بيحصل بتطبيق الكاميرا اللي على فونك، والتطبيق بيستلم الصورة اللي انت وافقت عليها بس، ومش بيقرا باقي صور الفون.</p>
+        <p><b>القراءة من الصورة.</b> قراءة رقم البوليصة والاسم والفون والمبلغ بتحصل جوه الفون نفسه، من غير إنترنت.</p>
+        <p><b>صلاحية تثبيت التطبيقات.</b> بتتطلب بس عشان التطبيق يثبت التحديث اللي نزّله، ومش بتستخدم في حاجة تانية.</p>
+        <p><b>النسخة الاحتياطية.</b> الكود اللي بتعمله بيتنسخ بإيدك، وانت اللي بتقرر تحفظه فين.</p>
+        <p><b>مسح البيانات.</b> لو مسحت التطبيق أو ضغطت «مسح كل البيانات»، البيانات بتتمسح من الفون ومش ممكن ترجع تاني.</p>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="primary-btn big" id="privacy-ok">تمام</button>
+    </div>
+  </div>
+</div>
 
 <!-- ============ شيت الأوردر ============ -->
 <div class="sheet-backdrop" id="order-sheet" hidden>
@@ -178,6 +245,11 @@
           <input id="f-customer" type="text" placeholder="اسم العميل">
         </label>
       </div>
+
+      <label class="field">
+        <span>رقم الفون</span>
+        <input id="f-phone" type="tel" inputmode="phone" placeholder="01xxxxxxxxx">
+      </label>
 
       <div class="photo-block" id="photo-block">
         <button class="photo-add" id="photo-add" type="button">
@@ -293,6 +365,62 @@
     </div>
     <div class="sheet-foot">
       <button class="primary-btn big" id="restore-do">استعادة البيانات</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ القراءة من الصورة ============ -->
+<div class="sheet-backdrop" id="ocr-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ocr-title">
+    <div class="sheet-head">
+      <button class="close-btn" id="ocr-close" aria-label="إغلاق">✕</button>
+      <h3 id="ocr-title">قراءة الصورة</h3>
+      <span></span>
+    </div>
+    <div class="sheet-body">
+      <div class="ocr-strip"><img id="ocr-img" alt="السطر اللي اتقرأ"></div>
+      <p class="card-sub" id="ocr-note">دي اللي قرأته من الصورة. راجع الأرقام وعدّل اللي ناقص قبل الحفظ.</p>
+      <div class="field-row">
+        <label class="field">
+          <span>رقم البوليصة</span>
+          <input id="ocr-waybill" type="text" inputmode="numeric" placeholder="—">
+        </label>
+        <label class="field">
+          <span>اسم العميل</span>
+          <input id="ocr-customer" type="text" placeholder="—">
+        </label>
+      </div>
+      <div class="field-row">
+        <label class="field">
+          <span>رقم الفون</span>
+          <input id="ocr-phone" type="tel" inputmode="phone" placeholder="—">
+        </label>
+        <label class="field">
+          <span>المبلغ</span>
+          <input id="ocr-amount" type="text" inputmode="decimal" placeholder="—">
+        </label>
+      </div>
+      <button class="text-btn" id="ocr-raw-toggle" type="button">شوف النص اللي اتقرأ</button>
+      <div class="ocr-raw" id="ocr-raw" hidden></div>
+    </div>
+    <div class="sheet-foot two">
+      <button class="outline-btn big" id="ocr-skip">أكتب بنفسي</button>
+      <button class="primary-btn big" id="ocr-use">استخدم القيم دي</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ الجديد في النسخة ============ -->
+<div class="sheet-backdrop" id="wn-sheet" hidden>
+  <div class="sheet short" role="dialog" aria-modal="true" aria-labelledby="wn-title">
+    <div class="sheet-head">
+      <button class="close-btn" id="wn-close" aria-label="إغلاق">✕</button>
+      <h3 id="wn-title">الجديد في النسخة</h3>
+      <span></span>
+    </div>
+    <div class="sheet-body" id="wn-body"></div>
+    <div class="sheet-foot">
+      <button class="primary-btn big" id="wn-ok">تمام</button>
     </div>
   </div>
 </div>

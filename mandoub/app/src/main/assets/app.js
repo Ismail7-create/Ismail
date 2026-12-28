@@ -5,7 +5,19 @@
   'use strict';
 
   var STORE = 'mandoub.v1';
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
+  var BUILD = 3;
+  /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
+  var CHANGELOG = [
+    { v: '1.2.0', d: '28 ديسمبر 2026', items: [
+      '«اقرأ الأرقام من الصورة»: بعد ما تقصّ سطر العميل، التطبيق يقرا رقم البوليصة واسم العميل ورقم الفون والمبلغ ويعرضهم في شاشة مراجعة قبل الحفظ — كله على الفون ومن غير إنترنت',
+      'خانة جديدة لرقم الفون في الأوردر',
+      'المصروف الواحد يقدر ياخد أكتر من نوع (بنزين + مواصلات مثلًا)',
+      'شاشة بداية فيها لوجو وكلمة «مرحبا»',
+      'زر «تحقق من التحديثات» بينزّل النسخة الجديدة ويثبتها من جوه التطبيق، ولو فيه تحديث بيظهر على الشاشة الرئيسية',
+      'قسم «حول» وقسم «سياسة الخصوصية» في الإعدادات'
+    ]}
+  ];
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   var DAYS_SHORT = ['حد','اتنين','تلات','أربع','خميس','جمعة','سبت'];
@@ -124,6 +136,7 @@
       id: String(o.id || uid()),
       date: /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : todayKey(),
       waybill: String(o.waybill || '').slice(0, 40),
+      phone: String(o.phone || '').slice(0, 20),
       customer: String(o.customer || '').slice(0, 80),
       amount: Math.max(0, num(o.amount, 0)),
       pay: o.pay === 'fawry' ? 'fawry' : 'cash',
@@ -139,7 +152,7 @@
       id: String(x.id || uid()),
       date: /^\d{4}-\d{2}-\d{2}$/.test(x.date) ? x.date : todayKey(),
       amount: Math.max(0, num(x.amount, 0)),
-      cat: String(x.cat || 'أخرى').slice(0, 30),
+      cat: String(x.cat || 'أخرى').slice(0, 60),
       note: String(x.note || '').slice(0, 200),
       ts: num(x.ts, Date.now())
     };
@@ -234,6 +247,7 @@
       var stateBadge = o.delivered ? '' : '<span class="badge no">لم يُسلَّم</span>';
       var wb = o.waybill ? '#' + esc(o.waybill) : 'بدون رقم';
       var cust = o.customer ? esc(o.customer) : 'عميل بدون اسم';
+      if (o.phone) cust += ' <span class="row-phone">' + esc(o.phone) + '</span>';
       var note = o.note ? '<div class="row-note">✎ ' + esc(o.note) + '</div>' : '';
       var thumb = (o.photo && photoExists(o.photo))
         ? '<span class="row-thumb"><img src="' + esc(photoUrl(o.photo)) + '" alt="" onerror="this.parentNode.remove()"></span>'
@@ -348,7 +362,8 @@
   function openSheet(id) { $(id).hidden = false; document.body.style.overflow = 'hidden'; }
   function closeSheet(id) { $(id).hidden = true; document.body.style.overflow = ''; }
   function anySheetOpen() {
-    return ['order-sheet', 'expense-sheet', 'restore-sheet', 'confirm-sheet', 'photo-sheet'].some(function (id) { return !$(id).hidden; });
+    return ['order-sheet', 'expense-sheet', 'restore-sheet', 'confirm-sheet', 'photo-sheet',
+      'ocr-sheet', 'wn-sheet', 'privacy-sheet'].some(function (id) { return !$(id).hidden; });
   }
 
   /* ---------------- order sheet ---------------- */
@@ -357,7 +372,7 @@
   function openOrder(id) {
     var o = id ? S.orders.filter(function (x) { return x.id === id; })[0] : null;
     draft = o ? JSON.parse(JSON.stringify(o)) : {
-      id: null, date: dayKey, waybill: '', customer: '', amount: 0,
+      id: null, date: dayKey, waybill: '', customer: '', phone: '', amount: 0,
       pay: 'cash', delivered: true, note: '', photo: '', ts: Date.now()
     };
     if (!draft.photo) draft.photo = '';
@@ -365,6 +380,7 @@
     $('order-delete').hidden = !o;
     $('f-waybill').value = draft.waybill;
     $('f-customer').value = draft.customer;
+    $('f-phone').value = draft.phone || '';
     $('f-note').value = draft.note;
     amt = draft.amount ? String(draft.amount) : '';
     paintAmount();
@@ -417,6 +433,7 @@
       date: draft.date,
       waybill: $('f-waybill').value.trim(),
       customer: $('f-customer').value.trim(),
+      phone: $('f-phone').value.trim(),
       amount: round2(amount),
       pay: draft.pay,
       delivered: draft.delivered,
@@ -448,20 +465,32 @@
   }
 
   /* ---------------- expense sheet ---------------- */
-  var xamt = '', xcat = 'بنزين';
+  var xamt = '', xcats = ['بنزين'];
   function openExpense() {
     expDraft = { id: null, date: todayKey(), cat: 'بنزين', note: '' };
     xamt = '';
     $('x-amount').textContent = '0';
     $('x-date').value = todayKey();
     $('x-note').value = '';
-    setCat('بنزين');
+    xcats = ['بنزين'];
+    paintCats();
     openSheet('expense-sheet');
   }
   function setCat(c) {
-    xcat = c;
+    var i = xcats.indexOf(c);
+    if (i >= 0) {
+      if (xcats.length === 1) return;          // at least one type stays on
+      xcats.splice(i, 1);
+    } else {
+      xcats.push(c);
+    }
+    paintCats();
+  }
+  function paintCats() {
     Array.prototype.forEach.call($('x-cats').children, function (b) {
-      b.classList.toggle('on', b.getAttribute('data-cat') === c);
+      var c = b.getAttribute('data-cat');
+      b.classList.add('multi');
+      b.classList.toggle('on', xcats.indexOf(c) >= 0);
     });
   }
   function xPaint() { $('x-amount').textContent = xamt === '' ? '0' : fmtKey(xamt); }
@@ -483,7 +512,7 @@
     var d = $('x-date').value || todayKey();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) d = todayKey();
     S.expenses.push({
-      id: uid(), date: d, amount: round2(amount), cat: xcat,
+      id: uid(), date: d, amount: round2(amount), cat: xcats.join(' + '),
       note: $('x-note').value.trim(), ts: Date.now()
     });
     save();
@@ -499,6 +528,73 @@
       S.expenses = S.expenses.filter(function (e) { return e.id !== id; });
       save(); renderExpenses(); renderHome(); toast('اتحذف');
     });
+  }
+
+  /* ---------------- reading the strip ----------------
+     The page asks the native side to read the stored strip; the answer comes
+     back in window.MandoubPhoto.onOcr(token, json). Nothing leaves the phone:
+     the two Tesseract models are inside the APK.
+  */
+  var ocrSeq = 0, ocrBusy = false, ocrTimer = null;
+
+  function ocrAvailable() { return !!(NATIVE && typeof NATIVE.ocr === 'function'); }
+
+  function setReading(msg, busy) {
+    var el = $('photo-reading');
+    if (!el) return;
+    if (!msg) { el.hidden = true; el.textContent = ''; el.classList.remove('busy'); return; }
+    el.hidden = false;
+    el.textContent = msg;
+    el.classList.toggle('busy', !!busy);
+  }
+
+  function readPhoto(manual) {
+    if (!draft || !draft.photo) return;
+    if (!ocrAvailable()) { if (manual) toast('القراءة مش متاحة على النسخة دي'); return; }
+    if (ocrBusy) return;
+    ocrBusy = true;
+    ocrSeq++;
+    var tok = 'o' + ocrSeq;
+    setReading('بقرأ الصورة…', true);
+    try { NATIVE.ocr(draft.photo, tok); }
+    catch (e) { ocrBusy = false; setReading('مش عرفت أقرا الصورة — اكتب بإيدك', false); return; }
+    clearTimeout(ocrTimer);
+    ocrTimer = setTimeout(function () {
+      if (ocrBusy) { ocrBusy = false; setReading('القراءة خدت وقت — جرّب تاني', false); }
+    }, 60000);
+  }
+
+  function openOcr(res) {
+    $('ocr-waybill').value = res.waybill || '';
+    $('ocr-customer').value = res.name || '';
+    $('ocr-phone').value = res.phone || '';
+    $('ocr-amount').value = res.amount || '';
+    $('ocr-raw').textContent = res.raw || '';
+    $('ocr-raw').hidden = true;
+    $('ocr-raw-toggle').textContent = 'شوف النص اللي اتقرأ';
+    if (draft && draft.photo) $('ocr-img').src = photoUrl(draft.photo);
+    var missing = [];
+    if (!res.waybill) missing.push('رقم البوليصة');
+    if (!res.name) missing.push('الاسم');
+    if (!res.phone) missing.push('رقم الفون');
+    if (!res.amount) missing.push('المبلغ');
+    $('ocr-note').textContent = missing.length
+      ? 'مقدرتش أقرا: ' + missing.join('، ') + '. كمّلها بإيدك، أو عدّل اللي اتقرا.'
+      : 'دي اللي قرأته من الصورة. راجع الأرقام قبل الحفظ.';
+    openSheet('ocr-sheet');
+  }
+
+  function applyOcr() {
+    var wb = $('ocr-waybill').value.trim();
+    var nm = $('ocr-customer').value.trim();
+    var ph = $('ocr-phone').value.trim();
+    var am = $('ocr-amount').value.trim().replace(/,/g, '');
+    if (wb) $('f-waybill').value = wb;
+    if (nm) $('f-customer').value = nm;
+    if (ph) $('f-phone').value = ph;
+    if (am && Number(am) > 0) { amt = String(Number(am)); paintAmount(); }
+    closeSheet('ocr-sheet');
+    toast('القيم اتكتبت — راجعها قبل الحفظ');
   }
 
   /* ---------------- photo sheet ---------------- */
@@ -525,6 +621,8 @@
     refreshPhotoNames();
     renderPhoto();
     toast('الصورة اتضافت');
+    setReading('بقرأ الصورة…', true);
+    readPhoto(false);
   }
   function clearDraftPhoto() {
     if (!draft) return;
@@ -534,6 +632,7 @@
   }
   function renderPhoto() {
     var name = draft && draft.photo;
+    if (!name) setReading('');
     $('photo-add').hidden = !!name;
     $('photo-have').hidden = !name;
     $('photo-missing').hidden = true;
@@ -557,6 +656,15 @@
   }
   // what the Android side calls when the camera or the gallery answers
   window.MandoubPhoto = {
+    onOcr: function (token, res) {
+      if (token !== 'o' + ocrSeq) return;
+      ocrBusy = false;
+      clearTimeout(ocrTimer);
+      if (!res || !res.ok) { setReading('مش عرفت أقرا الصورة — اكتب بإيدك', false); return; }
+      if (!res.found) { setReading('مفيش حاجة واضحة في الصورة — اكتب بإيدك', false); return; }
+      setReading('القراءة جاهزة — راجعها', false);
+      openOcr(res);
+    },
     onResult: function (token, name, error) {
       photoBusy = false;
       clearTimeout(photoTimer);
@@ -625,6 +733,125 @@
     var h = $('restore-hint');
     h.textContent = msg || '';
     h.className = 'hint ' + (kind || '');
+  }
+
+  /* ---------------- what's new ---------------- */
+  function seenBuild() {
+    try { return +(localStorage.getItem('mandoub.seenBuild') || 0); } catch (e) { return 0; }
+  }
+  function markSeen() {
+    try { localStorage.setItem('mandoub.seenBuild', String(BUILD)); } catch (e) {}
+  }
+  function showWhatsNew() {
+    var body = '';
+    CHANGELOG.forEach(function (c, idx) {
+      if (c.v !== VERSION) return;
+      body += '<div class="wn-ver">الإصدار ' + esc(c.v) +
+        (idx === 0 ? '<span class="wn-tag">جديد</span>' : '') + '</div>';
+      body += '<div class="wn-date">' + esc(c.d) + '</div><ul class="wn-ul">';
+      c.items.forEach(function (it) { body += '<li>' + esc(it) + '</li>'; });
+      body += '</ul>';
+    });
+    if (!body) body = '<p class="card-sub">مفيش تفاصيل مسجّلة للنسخة دي.</p>';
+    $('wn-body').innerHTML = body;
+    openSheet('wn-sheet');
+    markSeen();
+  }
+  function maybeWhatsNew() {
+    var seen = seenBuild();
+    if (seen >= BUILD) return;
+    var fresh = true;
+    try { fresh = !localStorage.getItem(STORE); } catch (e) {}
+    if (fresh || !seen) { markSeen(); return; }   // a new install, not an update
+    setTimeout(showWhatsNew, 1400);
+  }
+
+  /* ---------------- updates ----------------
+     One small version.json, only when the rep presses «تحقق من التحديثات»
+     (and once, quietly, when the app opens if there is a network). The APK is
+     downloaded inside the app and handed to the phone's installer.
+  */
+  var upInfo = null, upBusy = false, upState = 'idle';
+
+  function updateBridge() {
+    return (NATIVE && typeof NATIVE.checkUpdate === 'function') ? NATIVE : null;
+  }
+  function updateHint(msg, kind) {
+    var h = $('update-hint');
+    h.textContent = msg || '';
+    h.className = 'hint ' + (kind || '');
+  }
+  function setBar(pct) {
+    var bar = $('update-bar');
+    if (pct == null) { bar.hidden = true; return; }
+    bar.hidden = false;
+    $('update-bar-fill').style.width = Math.max(0, Math.min(100, pct)) + '%';
+  }
+  function checkUpdate(manual) {
+    if (!updateBridge()) { if (manual) updateHint('التحديث بيتحقق منه جوه التطبيق بس', 'bad'); return; }
+    if (upBusy) return;
+    upBusy = true;
+    if (manual) updateHint('بتأكد من آخر نسخة…');
+    try { NATIVE.checkUpdate(); }
+    catch (e) { upBusy = false; if (manual) updateHint('مش عرفت أتأكد من التحديث', 'bad'); }
+  }
+  function showUpdateBanner() {
+    var b = $('update-banner');
+    if (!b) return;
+    if (!upInfo || !upInfo.newer) { b.hidden = true; return; }
+    $('update-banner-text').textContent = 'فيه نسخة جديدة ' + (upInfo.version || '');
+    b.hidden = false;
+  }
+  function startUpdate() {
+    if (!upInfo || !upInfo.apk) { updateHint('مفيش لينك تحديث لسه. جرّب تاني بعد شوية.', 'bad'); return; }
+    if (!updateBridge()) return;
+    upState = 'downloading';
+    setBar(0);
+    updateHint('بنزّل النسخة الجديدة…');
+    $('update-install').hidden = true;
+    try { NATIVE.startUpdate(upInfo.apk, upInfo.version || ''); }
+    catch (e) { upState = 'failed'; updateHint('مش عرفت أبدأ التنزيل', 'bad'); }
+  }
+  window.MandoubUpdate = {
+    onCheck: function (res) {
+      upBusy = false;
+      if (!res || !res.ok) { updateHint('مفيش نت دلوقتي. جرّب تاني وانت متصل.', 'bad'); return; }
+      upInfo = res;
+      if (res.newer) {
+        updateHint('فيه نسخة جديدة ' + (res.version || '') + ' — نزّلها من هنا.', 'ok');
+        showUpdateBanner();
+      } else {
+        updateHint('انت على آخر إصدار (' + VERSION + ')', 'ok');
+      }
+    },
+    onProgress: function (pct) {
+      upState = 'downloading';
+      setBar(pct);
+      updateHint('بنزّل… ' + pct + '%');
+    },
+    onReady: function () {
+      upState = 'ready';
+      setBar(100);
+      updateHint('النسخة نزلت — افتح التثبيت', 'ok');
+      $('update-install').hidden = false;
+    },
+    onNeedPermission: function () {
+      updateHint('اسمح للتطبيق بتثبيت التطبيقات، وبعدها اضغط «ثبّت النسخة الجديدة».', 'bad');
+      $('update-install').hidden = false;
+    },
+    onFailed: function (msg) {
+      upState = 'failed';
+      setBar(null);
+      updateHint(msg || 'التنزيل وقف. جرّب تاني.', 'bad');
+    }
+  };
+
+  /* ---------------- splash ---------------- */
+  function hideSplash() {
+    var sp = $('splash');
+    if (!sp || sp.classList.contains('hide')) return;
+    sp.classList.add('hide');
+    setTimeout(function () { sp.style.display = 'none'; }, 520);
   }
 
   /* ---------------- toast ---------------- */
@@ -701,6 +928,15 @@
     $('photo-camera').addEventListener('click', function () { pickPhoto('camera'); });
     $('photo-gallery').addEventListener('click', function () { pickPhoto('gallery'); });
     $('photo-close').addEventListener('click', function () { closeSheet('photo-sheet'); });
+    $('photo-read').addEventListener('click', function () { readPhoto(true); });
+    $('ocr-close').addEventListener('click', function () { closeSheet('ocr-sheet'); });
+    $('ocr-skip').addEventListener('click', function () { closeSheet('ocr-sheet'); });
+    $('ocr-use').addEventListener('click', applyOcr);
+    $('ocr-raw-toggle').addEventListener('click', function () {
+      var raw = $('ocr-raw');
+      raw.hidden = !raw.hidden;
+      $('ocr-raw-toggle').textContent = raw.hidden ? 'شوف النص اللي اتقرأ' : 'اقفل النص';
+    });
     $('photo-open').addEventListener('click', function () {
       if (draft && draft.photo) openPhotoView(photoUrl(draft.photo));
     });
@@ -732,6 +968,23 @@
       setTimeout(rateHint, 1600);
       toast('نسبة العمولة ' + S.rate + ' لكل 1000');
     });
+    $('whatsnew-open').addEventListener('click', showWhatsNew);
+    $('wn-close').addEventListener('click', function () { closeSheet('wn-sheet'); });
+    $('wn-ok').addEventListener('click', function () { closeSheet('wn-sheet'); });
+    $('privacy-open').addEventListener('click', function () { openSheet('privacy-sheet'); });
+    $('privacy-close').addEventListener('click', function () { closeSheet('privacy-sheet'); });
+    $('privacy-ok').addEventListener('click', function () { closeSheet('privacy-sheet'); });
+    $('check-update').addEventListener('click', function () { checkUpdate(true); });
+    $('update-install').addEventListener('click', function () {
+      if (updateBridge() && typeof NATIVE.installUpdate === 'function') {
+        try { NATIVE.installUpdate(); } catch (e) {}
+      }
+    });
+    $('update-banner').addEventListener('click', function () {
+      go('settings');
+      checkUpdate(true);
+    });
+    $('splash').addEventListener('click', hideSplash);
     $('make-backup').addEventListener('click', makeBackup);
     $('copy-code').addEventListener('click', function () {
       var txt = $('backup-box').value;
@@ -761,7 +1014,8 @@
     });
 
     // backdrop taps
-    ['order-sheet', 'expense-sheet', 'restore-sheet', 'confirm-sheet', 'photo-sheet'].forEach(function (id) {
+    ['order-sheet', 'expense-sheet', 'restore-sheet', 'confirm-sheet', 'photo-sheet',
+      'ocr-sheet', 'wn-sheet', 'privacy-sheet'].forEach(function (id) {
       $(id).addEventListener('click', function (e) {
         if (e.target !== $(id) || id === 'confirm-sheet') return;
         if (id === 'order-sheet') closeOrderSheet(); else closeSheet(id);
@@ -773,6 +1027,9 @@
   /* ---------------- android back ---------------- */
   window.__onBack = function () {
     if (!$('photo-view').hidden) { closePhotoView(); return true; }
+    if (!$('ocr-sheet').hidden) { closeSheet('ocr-sheet'); return true; }
+    if (!$('wn-sheet').hidden) { closeSheet('wn-sheet'); return true; }
+    if (!$('privacy-sheet').hidden) { closeSheet('privacy-sheet'); return true; }
     if (!$('confirm-sheet').hidden) { closeSheet('confirm-sheet'); return true; }
     if (!$('order-sheet').hidden) { closeOrderSheet(); return true; }
     if (!$('expense-sheet').hidden) { closeSheet('expense-sheet'); return true; }
@@ -787,6 +1044,10 @@
   refreshPhotoNames();
   wire();
   go('home');
+  setTimeout(hideSplash, 2400);
+  maybeWhatsNew();
+  // one quiet look for a newer build; offline it just does nothing
+  setTimeout(function () { checkUpdate(false); }, 2500);
 
   // for the build's screenshot harness and for quick debugging
   window.Mandoub = {

@@ -4,4 +4,6 @@
      copied into the app's private files folder and the temp file is deleted. -->
 <paths>
     <cache-path name="camera" path="camera/" />
+    <!-- the APK that «تحقق من التحديثات» downloads, handed to the installer -->
+    <cache-path name="updates" path="updates/" />
 </paths>
