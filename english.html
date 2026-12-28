@@ -36,13 +36,36 @@ audio{width:100%;max-width:470px;margin-top:12px;display:none}
 .tabs button{padding:10px 0;border-radius:12px;font-size:14px;background:#12121c;border:1px solid #23232f;color:#8b90a8}
 .tabs button.on{background:#6d5cff;border-color:#6d5cff;color:#fff}
 .sent{font-size:21px;font-weight:600;color:#fff;line-height:1.7;direction:ltr;text-align:left}
+.picwrap{width:104px;height:104px;margin:0 auto 14px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 30% 25%,#2a2350,#14121f 70%);border:1px solid #2e2a4a;box-shadow:0 8px 26px rgba(109,92,255,.25),inset 0 1px 0 rgba(255,255,255,.06)}
+.picwrap.small{width:82px;height:82px;margin-bottom:10px}
+.pic{font-size:52px;line-height:1;margin:0}
+.picwrap.small .pic{font-size:40px}
+.mini{width:100%;max-width:470px;display:flex;justify-content:center;margin:-4px 0 12px}
+.mini button{flex:0 0 auto;white-space:nowrap;background:none;border:none;color:#7c83a3;font-size:13px;padding:6px 10px;font-weight:500}
+.ans{width:100%;max-width:470px;margin-top:12px;padding:16px;border-radius:16px;border:1px solid #2a2a3d;background:#0c0c14;color:#fff;font-size:20px;text-align:center;direction:ltr;font-family:inherit;outline:none}
+.ans:focus{border-color:#6d5cff;box-shadow:0 0 0 3px rgba(109,92,255,.18)}
+.q{font-size:30px;font-weight:700;color:#fff;margin-top:4px}
+.qhint{font-size:13px;color:#6b7190;margin-top:8px}
+.finico{font-size:44px;margin-bottom:6px}
+body{background:radial-gradient(1200px 620px at 50% -12%,#171228 0%,#08080f 55%) fixed}
+.card{background:linear-gradient(180deg,#141420,#0f0f17);border:1px solid #262636;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+button{transition:transform .12s ease,background .15s ease}
+button:active{transform:scale(.97)}
+.pri{background:linear-gradient(135deg,#7c6bff,#5b46ff);border-color:transparent;box-shadow:0 8px 22px rgba(109,92,255,.35)}
+.listen{background:linear-gradient(135deg,#22b8f0,#0ea5e9);border-color:transparent;box-shadow:0 8px 22px rgba(14,165,233,.28)}
+.rec{background:linear-gradient(135deg,#f43f5e,#e11d48);border-color:transparent;box-shadow:0 8px 22px rgba(225,29,72,.26)}
+.tabs button{color:#9aa0bd;background:#12121c;border:1px solid #23232f}
+.tabs button.on{background:linear-gradient(135deg,#7c6bff,#5b46ff);border-color:transparent;color:#fff}
+.bar{height:8px;background:#16161f}
+.bar i{box-shadow:0 0 14px rgba(109,92,255,.7)}
 </style>
 </head>
 <body>
 <header><span id="pos">—</span><span id="score">—</span></header>
 <div class="sub" id="sub">—</div>
 <div class="bar"><i id="fill"></i></div>
-<div class="tabs"><button id="tabW" class="on" onclick="setMode('w')">كلمات</button><button id="tabS" onclick="setMode('s')">جمل</button></div>
+<div class="tabs"><button id="tabW" class="on" onclick="setMode('w')">كلمات</button><button id="tabS" onclick="setMode('s')">جمل</button><button id="tabR" onclick="setMode('r')">مراجعة</button></div>
+<div class="mini"><button onclick="showAdd()">+ ضيف كلمة من عندك</button></div>
 <div id="wrap"></div>
 <div class="result" id="result"></div>
 <audio id="audio" controls></audio>
@@ -53,68 +76,102 @@ const SENT = [["I deliver the orders to the customers every morning.", "أوصّ
 const KEY = "eng_known_v3";
 const OLDKEY = "eng_known_v2";
 const SKEY = "eng_sent_v3";
+const CKEY = "eng_custom_v4";
+const RKEY = "eng_rev_v4";
+const DKEY = "eng_days_v4";
 const PER_DAY = 12;
 const SENT_PER = 5;
+const REV_PER = 10;
+
 let mode = "w";
 let known = new Set(JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLDKEY) || "[]"));
 let sentDone = +(localStorage.getItem(SKEY) || 0);
-let today = [], idx = 0, mediaRec = null, chunks = [], recording = false, listening = false, recog = null;
+let custom = JSON.parse(localStorage.getItem(CKEY) || "[]");
+let revMap = JSON.parse(localStorage.getItem(RKEY) || "{}");
+let today = [], idx = 0, revChecked = false, mediaRec = null, chunks = [], recording = false, listening = false, recog = null;
 const $ = id => document.getElementById(id);
-const esc = t => t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const esc = t => String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+for(const c of custom){ if(!BANK.some(b => b[0].toLowerCase() === c[0].toLowerCase())) BANK.push(c); }
+
+function todayStr(){ const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+function streak(){
+  const days = JSON.parse(localStorage.getItem(DKEY) || "[]");
+  const t = new Date(); let n = 0;
+  for(let i = 0; i < 400; i++){
+    const d = new Date(t.getTime() - i * 86400000);
+    const k = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+    if(days.indexOf(k) >= 0){ n++; } else if(i > 0){ break; }
+  }
+  return n;
+}
+function touchDay(){
+  const days = JSON.parse(localStorage.getItem(DKEY) || "[]");
+  const k = todayStr();
+  if(days.indexOf(k) < 0){ days.push(k); localStorage.setItem(DKEY, JSON.stringify(days)); }
+}
 
 function stageNo(){ return Math.floor(known.size / PER_DAY) + 1; }
 function unknownWords(){ return BANK.filter(c => !known.has(c[0].toLowerCase())); }
 function pick(){ today = unknownWords().slice(0, PER_DAY); idx = 0; }
 function moreWords(){ pick(); render(); }
 function pickSent(){ today = SENT.slice(sentDone, sentDone + SENT_PER); idx = 0; }
+function pickRev(){
+  const kn = BANK.filter(c => known.has(c[0].toLowerCase()));
+  kn.sort((a, b) => (revMap[a[0].toLowerCase()] || 0) - (revMap[b[0].toLowerCase()] || 0));
+  today = kn.slice(0, REV_PER);
+  idx = 0; revChecked = false;
+}
 
 function setMode(m){
   mode = m;
   $("tabW").className = (m === "w") ? "on" : "";
   $("tabS").className = (m === "s") ? "on" : "";
+  $("tabR").className = (m === "r") ? "on" : "";
   $("result").style.display = "none";
-  if(m === "w"){ pick(); } else { pickSent(); }
+  if(m === "w"){ pick(); } else if(m === "s"){ pickSent(); } else { pickRev(); }
   render();
 }
+function render(){ if(mode === "w"){ renderWord(); } else if(mode === "s"){ renderSent(); } else { renderRev(); } }
 
-function render(){ if(mode === "w"){ renderWord(); } else { renderSent(); } }
+function head(pos, score, sub, pct){
+  $("pos").innerHTML = pos ? '<span dir="ltr">' + pos + '</span>' : "";
+  $("score").innerHTML = score ? '<span dir="ltr">' + score + '</span>' : "";
+  $("sub").textContent = sub || "";
+  $("fill").style.width = (pct || 0) + "%";
+}
 
 function renderWord(){
   $("result").style.display = "none";
   if(today.length === 0){
     const left = BANK.length - known.size;
+    head("", "", "", 100);
     if(left > 0){
-      $("wrap").innerHTML = '<div class="fin"><h2>خلصت مرحلة ' + Math.max(1, stageNo() - 1) + ' ✅</h2><p>عرفت ' + known.size + ' من ' + BANK.length + ' كلمة — باقي ' + left + '.</p><button class="pri" onclick="moreWords()">كمّل ' + PER_DAY + ' كلمة كمان</button></div>';
+      $("wrap").innerHTML = '<div class="fin"><div class="finico">✅</div><h2>خلصت مرحلة ' + Math.max(1, stageNo() - 1) + '</h2><p>عرفت ' + known.size + ' من ' + BANK.length + ' كلمة — باقي ' + left + '.</p><button class="pri" onclick="moreWords()">كمّل ' + PER_DAY + ' كلمة كمان</button></div>';
     } else {
-      $("wrap").innerHTML = '<div class="fin"><h2>خلّصت كل الكلمات 🎉</h2><p>عرفت ' + BANK.length + ' كلمة كاملة.</p><button class="pri" onclick="resetAll()">ابدأ من الأول</button></div>';
+      $("wrap").innerHTML = '<div class="fin"><div class="finico">🎉</div><h2>خلّصت كل الكلمات</h2><p>عرفت ' + BANK.length + ' كلمة كاملة. روح لتاب «مراجعة» تثبّتهم.</p><button class="pri" onclick="setMode(\'r\')">ابدأ المراجعة</button></div>';
     }
-    $("pos").innerHTML = ""; $("score").innerHTML = "";
-    $("sub").textContent = ""; $("fill").style.width = "100%";
     return;
   }
   if(idx >= today.length){ idx = today.length - 1; }
   const c = today[idx];
-  const pic = c[2] ? '<div class="pic">' + c[2] + '</div>' : '';
+  const pic = c[2] ? '<div class="picwrap"><div class="pic">' + c[2] + '</div></div>' : '';
   const ex  = c[3] ? '<div class="ex">' + esc(c[3]) + '</div>' : '';
   $("wrap").innerHTML = '<div class="card">' + pic + '<div class="word">' + esc(c[0]) + '</div><div class="meaning">' + c[1] + '</div>' + ex + '</div>' +
    '<div class="row"><button onclick="speak(false)">🔊 اسمع</button><button onclick="speak(true)">🐢 بطيء</button></div>' +
    '<div class="row"><button class="listen" id="lisBtn" onclick="listen()">🎧 اختبر نطقي</button><button class="rec" id="recBtn" onclick="toggleRec()">🎙 سجّل</button></div>' +
    '<div class="row"><button onclick="mark()">✅ عرفتها</button><button class="pri" onclick="next()">التالي ←</button></div>';
-  $("pos").innerHTML = '<span dir="ltr">' + (idx + 1) + ' / ' + today.length + '</span>';
-  $("score").innerHTML = '<span dir="ltr">' + known.size + ' / ' + BANK.length + '</span>';
-  $("sub").textContent = "المرحلة " + stageNo() + " — كلمات النهارده";
-  $("fill").style.width = ((idx + 1) / today.length * 100) + "%";
+  head((idx + 1) + " / " + today.length, known.size + " / " + BANK.length,
+       "المرحلة " + stageNo() + " • 🔥 " + streak() + " يوم", (idx + 1) / today.length * 100);
   $("audio").style.display = "none";
-  $("hint").textContent = "🔊 اسمع ← 🎧 اختبر نطقك ← 🎙 سجّل نفسك ← ✅ لو عرفتها.";
 }
 
 function renderSent(){
   $("result").style.display = "none";
   const total = SENT.length;
   if(today.length === 0 || sentDone >= total){
-    $("wrap").innerHTML = '<div class="fin"><h2>خلصت الجمل النهارده ✅</h2><p>خلصت ' + Math.min(sentDone, total) + ' من ' + total + ' جملة.</p><button class="pri" onclick="moreSent()">كمّل ' + SENT_PER + ' جمل كمان</button></div>';
-    $("pos").innerHTML = ""; $("score").innerHTML = "";
-    $("sub").textContent = ""; $("fill").style.width = "100%";
+    head("", "", "", 100);
+    $("wrap").innerHTML = '<div class="fin"><div class="finico">✅</div><h2>خلصت الجمل النهارده</h2><p>خلصت ' + Math.min(sentDone, total) + ' من ' + total + ' جملة.</p><button class="pri" onclick="moreSent()">كمّل ' + SENT_PER + ' جمل كمان</button></div>';
     return;
   }
   if(idx >= today.length){ idx = today.length - 1; }
@@ -123,13 +180,60 @@ function renderSent(){
    '<div class="row"><button onclick="speakSent(false)">🔊 اسمع</button><button onclick="speakSent(true)">🐢 بطيء</button></div>' +
    '<div class="row"><button class="listen" id="lisBtn" onclick="listen()">🎧 اختبر نطقي</button><button class="rec" id="recBtn" onclick="toggleRec()">🎙 سجّل</button></div>' +
    '<div class="row"><button class="pri" onclick="nextSent()">التالي ←</button></div>';
-  $("pos").innerHTML = '<span dir="ltr">' + (idx + 1) + ' / ' + today.length + '</span>';
-  $("score").innerHTML = '<span dir="ltr">' + Math.min(sentDone + idx, total) + ' / ' + total + '</span>';
-  $("sub").textContent = "تسميع جمل — ركّز على النطق";
-  $("fill").style.width = ((idx + 1) / today.length * 100) + "%";
+  head((idx + 1) + " / " + today.length, Math.min(sentDone + idx, total) + " / " + total,
+       "تسميع جمل • 🔥 " + streak() + " يوم", (idx + 1) / today.length * 100);
   $("audio").style.display = "none";
-  $("hint").textContent = "اسمع الجملة، بعدين اضغط 🎧 وكرّرها. لازم تنطق أغلب الكلمات صح.";
 }
+
+function renderRev(){
+  $("result").style.display = "none";
+  if(today.length === 0){
+    head("", "", "", 100);
+    if(known.size === 0){
+      $("wrap").innerHTML = '<div class="fin"><div class="finico">📝</div><h2>لسه مفيش كلمات للمراجعة</h2><p>خلّص مرحلة من تاب «كلمات» الأول، وبعدها ارجع هنا تختبر نفسك بالكتابة.</p><button class="pri" onclick="setMode(\'w\')">روح للكلمات</button></div>';
+    } else {
+      $("wrap").innerHTML = '<div class="fin"><div class="finico">🎯</div><h2>خلصت المراجعة</h2><p>راجع ' + Math.min(REV_PER, known.size) + ' كلمة من ' + known.size + ' عرفتهم.</p><button class="pri" onclick="pickRev(); renderRev();">راجع تاني</button></div>';
+    }
+    return;
+  }
+  if(idx >= today.length){ idx = today.length - 1; }
+  const c = today[idx];
+  revChecked = false;
+  const pic = c[2] ? '<div class="picwrap small"><div class="pic">' + c[2] + '</div></div>' : '';
+  $("wrap").innerHTML = '<div class="card">' + pic + '<div class="q">' + c[1] + '</div><div class="qhint">اكتب الكلمة بالإنجليزي</div></div>' +
+   '<input id="ans" class="ans" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="type here...">' +
+   '<div class="row"><button class="pri" onclick="checkRev()">تحقق</button><button onclick="speakRev()">🔊 اسمع</button></div>' +
+   '<div class="row"><button onclick="revealRev()">مش فاكر</button><button onclick="nextRev()">التالي ←</button></div>';
+  head((idx + 1) + " / " + today.length, known.size + " / " + BANK.length,
+       "مراجعة بالكتابة • 🔥 " + streak() + " يوم", (idx + 1) / today.length * 100);
+  $("hint").textContent = "اكتب الكلمة وشوف صح ولا غلط. «مش فاكر» بتوريك الإجابة وتنطقها.";
+  const a = $("ans");
+  if(a){ a.addEventListener("keydown", function(e){ if(e.key === "Enter"){ checkRev(); } }); setTimeout(function(){ try{ a.focus(); }catch(e){} }, 120); }
+}
+function speakRev(){ if(window.speechSynthesis){ speechSynthesis.cancel(); say(today[idx][0], false); } }
+function checkRev(){
+  const a = $("ans"); if(!a) return;
+  const target = today[idx][0];
+  const v = norm(a.value);
+  if(!v){ return; }
+  const ok = (v === norm(target)) || (sim(v, norm(target)) >= 0.85);
+  revChecked = true;
+  revMap[target.toLowerCase()] = Date.now();
+  localStorage.setItem(RKEY, JSON.stringify(revMap));
+  touchDay();
+  showResult(ok, (ok ? '✅ <b>صح</b>' : '❌ <b>غلط</b>') +
+    '<br>الإجابة: <b>' + esc(target) + '</b>' +
+    (ok ? '' : '<br>انت كتبت: <b>' + esc(a.value.trim()) + '</b>'));
+}
+function revealRev(){
+  revChecked = true;
+  const target = today[idx][0];
+  revMap[target.toLowerCase()] = Date.now();
+  localStorage.setItem(RKEY, JSON.stringify(revMap));
+  showResult(false, 'الإجابة: <b>' + esc(target) + '</b>');
+  if(window.speechSynthesis){ speechSynthesis.cancel(); say(target, false); }
+}
+function nextRev(){ if(idx < today.length - 1){ idx++; renderRev(); } else { today = []; renderRev(); } }
 
 function moreSent(){ sentDone = Math.min(sentDone + today.length, SENT.length); localStorage.setItem(SKEY, sentDone); pickSent(); render(); }
 function nextSent(){
@@ -165,13 +269,37 @@ function speakSent(slow){
 }
 function next(){ if(idx < today.length - 1){ idx++; render(); } }
 function mark(){
-  known.add(today[idx][0].toLowerCase());
+  const w = today[idx][0].toLowerCase();
+  known.add(w);
+  revMap[w] = revMap[w] || 0;
   localStorage.setItem(KEY, JSON.stringify(Array.from(known)));
+  localStorage.setItem(RKEY, JSON.stringify(revMap));
+  touchDay();
   if(idx < today.length - 1){ idx++; render(); } else { today = []; render(); }
 }
 function resetAll(){ known = new Set(); localStorage.setItem(KEY, "[]"); pick(); render(); }
 
-function norm(t){ return t.toLowerCase().replace(/[^a-z0-9' ]/g, " ").replace(/\s+/g, " ").trim(); }
+function showAdd(){
+  $("result").style.display = "none";
+  head("", "", "ضيف كلمة من عندك", 0);
+  $("wrap").innerHTML = '<div class="card"><div class="qhint">الكلمة بالإنجليزي</div><input id="ne" class="ans" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="word">' +
+   '<div class="qhint" style="margin-top:14px">معناها بالعربي</div><input id="na" class="ans" type="text" autocomplete="off" placeholder="المعنى">' +
+   '<div class="qhint" style="margin-top:14px">جملة مثال (اختياري)</div><input id="nx" class="ans" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="example sentence"></div>' +
+   '<div class="row"><button class="pri" onclick="saveAdd()">حفظ</button><button onclick="setMode(\'w\')">إلغاء</button></div>';
+}
+function saveAdd(){
+  const en = ($("ne") && $("ne").value || "").trim();
+  const ar = ($("na") && $("na").value || "").trim();
+  const ex = ($("nx") && $("nx").value || "").trim();
+  if(!en || !ar){ head("", "", "لازم تكتب الكلمة والمعنى", 0); return; }
+  const item = [en, ar, "⭐", ex];
+  custom.push(item);
+  localStorage.setItem(CKEY, JSON.stringify(custom));
+  if(!BANK.some(b => b[0].toLowerCase() === en.toLowerCase())) BANK.push(item);
+  setMode("w");
+}
+
+function norm(t){ return String(t).toLowerCase().replace(/[^a-z0-9' ]/g, " ").replace(/\s+/g, " ").trim(); }
 function lev(a, b){
   const m = a.length, n = b.length, d = [];
   for(let i = 0; i <= m; i++) d[i] = [i];
