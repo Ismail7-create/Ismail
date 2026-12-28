@@ -1,4 +1,4 @@
-const CACHE = "eng-v28-1";
+const CACHE = "eng-v29-1";
 const DICTCACHE = "eng-dict-v1";
 const FILES = ["./english.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", function(e){

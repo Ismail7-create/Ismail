@@ -323,7 +323,7 @@ function renderQuiz(){
     const msg = pct >= 80 ? "ممتاز!" : (pct >= 50 ? "كويس، كمّل تدريب" : "محتاج مراجعة");
     head("", quiz.score + " / " + total, "نتيجة الاختبار", 100);
     $("wrap").innerHTML = '<div class="fin"><div class="finico">' + ico + '</div><h2>' + msg + '</h2><p>جبت ' + quiz.score + ' من ' + total + ' — ' + pct + '%</p></div>' +
-      '<div class="row"><button class="pri" onclick="quizRestart()">اختبار جديد</button><button onclick="setMode(\'r\')">روح للمراجعة</button></div>';
+      '<div class="row"><button onclick="quizRestart()">اختبار جديد</button><button onclick="setMode(\'r\')">روح للمراجعة</button></div>';
     return;
   }
   const q = quiz.qs[quiz.i];
@@ -381,7 +381,7 @@ function renderTr(){
       : '<button class="pri" onclick="dictLoad()">نزّل القاموس الكامل</button>';
     const note = dictState === "error" ? '<div class="ex">مش قادر أنزّله. اتأكد من النت وجرّب تاني.</div>'
       : '<div class="ex">114 ألف كلمة إنجليزي–عربي. بينزّل مرة واحدة (حوالي 4 ميجا) وبعدها شغال من غير نت.</div>';
-    html += '<div class="card"><div class="picwrap"><div class="pic">📖</div></div><div class="word" style="font-size:22px">القاموس الكامل</div>' + note + '</div>' + btn;
+    html += '<div class="card"><div class="picwrap"><div class="pic">📖</div></div><div class="word" style="font-size:22px">القاموس الكامل</div>' + note + '</div><div class="row">' + btn + '</div>';
   }
   html += '<input id="trq" class="trq" dir="auto" placeholder="اكتب كلمة عربي أو إنجليزي..." value="' + esc(trQ) + '" oninput="trSearch(this.value)">' +
     '<div id="trres" style="width:100%;max-width:470px;margin-top:6px"></div>';
@@ -397,7 +397,7 @@ function trFill(){
   const isAr = /[\u0600-\u06FF]/.test(raw);
   let rows = [];
   if(!q){
-    rows = BANK.slice(0, 60).map(function(b){ return [b[0], b[1]]; });
+    rows = [];
   } else if(isAr){
     const nq = stripArPrefix(normAr(raw));
     const src = bigDict || BANK;
@@ -433,9 +433,11 @@ function trFill(){
   trItems = rows;
   const LIM = 60;
   let html = "";
-  if(!rows.length){
+  if(!q){
+    html = '<div class="shint">اكتب كلمة عربي أو إنجليزي وهتلاقي معناها على طول.</div>';
+  } else if(!rows.length){
     html = '<div class="shint">مفيش نتيجة' + (bigDict ? '' : ' — نزّل القاموس الكامل الأول') + '. جرّب كلمة تانية.</div>';
-  } else if(q){
+  } else {
     html += '<div class="shint">' + rows.length + (rows.length >= 400 ? '+' : '') + ' نتيجة</div>';
   }
   rows.slice(0, LIM).forEach(function(r, i){
@@ -473,8 +475,9 @@ function renderWord(){
   $("wrap").innerHTML = '<div class="card">' + pic + '<div class="word" style="font-size:' + (S.size || 32) + 'px">' + esc(c[0]) + '</div><div class="meaning">' + c[1] + '</div>' + ex + '</div>' +
    '<div class="row"><button onclick="speak()">🔊 اسمع الكلمة</button><button onclick="toggleSpeed(event)">' + rateLabel() + '</button></div>' +
    (c[3] ? '<div class="row"><button onclick="speakEx()">📖 اسمع الجملة</button><button onclick="toggleSpeed(event)">' + rateLabel() + '</button></div>' : '') +
-   '<div class="row"><button class="listen" id="lisBtn" onclick="listen()">🎧 اختبر نطقي</button><button class="rec" id="recBtn" onclick="toggleRec()">🎙 سجّل</button></div>' +
-   '<div class="row"><button onclick="mark()">✅ عرفتها</button><button class="pri" onclick="next()">التالي ←</button></div>';
+   '<div class="row"><button id="lisBtn" onclick="listen()">🎧 اختبر نطقي</button><button id="recBtn" onclick="toggleRec()">🎙 سجّل</button></div>' +
+   '<div class="row"><button onclick="mark()">✅ عرفتها</button></div>' +
+   '<div class="row"><button class="pri" onclick="next()">التالي ←</button></div>';
   head((idx + 1) + " / " + today.length, known.size + " / " + BANK.length,
        "المرحلة " + stageNo() + " • 🔥 " + streak() + " يوم", (idx + 1) / today.length * 100);
   $("audio").style.display = "none";
@@ -492,7 +495,7 @@ function renderSent(){
   const x = today[idx];
   $("wrap").innerHTML = '<div class="card"><div class="sent">' + esc(x[0]) + '</div><div class="meaning">' + x[1] + '</div></div>' +
    '<div class="row"><button onclick="speakSent()">🔊 اسمع</button><button onclick="toggleSpeed(event)">' + rateLabel() + '</button></div>' +
-   '<div class="row"><button class="listen" id="lisBtn" onclick="listen()">🎧 اختبر نطقي</button><button class="rec" id="recBtn" onclick="toggleRec()">🎙 سجّل</button></div>' +
+   '<div class="row"><button id="lisBtn" onclick="listen()">🎧 اختبر نطقي</button><button id="recBtn" onclick="toggleRec()">🎙 سجّل</button></div>' +
    '<div class="row"><button class="pri" onclick="nextSent()">التالي ←</button></div>';
   head((idx + 1) + " / " + today.length, Math.min(sentDone + idx, total) + " / " + total,
        "تسميع جمل • 🔥 " + streak() + " يوم", (idx + 1) / today.length * 100);
@@ -513,7 +516,7 @@ function renderRevSent(){
     '<div class="card"><div class="sent">' + esc(x[0]) + '</div>' + meaning + '</div>' +
     '<div class="row"><button onclick="speakSent()">🔊 اسمع</button><button onclick="toggleSpeed(event)">' + rateLabel() + '</button></div>' +
     '<div class="row"><button onclick="revToggle()">👁 شوف المعنى</button></div>' +
-    '<div class="row"><button onclick="revSentNo()">❌ مش فاكر</button><button class="pri" onclick="revSentYes()">✅ عرفتها</button></div>';
+    '<div class="row"><button onclick="revSentNo()">❌ مش فاكر</button><button onclick="revSentYes()">✅ عرفتها</button></div>';
   head((idx + 1) + " / " + today.length, known.size + " / " + BANK.length,
        "مراجعة الجمل • 🔥 " + streak() + " يوم", (idx + 1) / today.length * 100);
   $("hint").textContent = "اقرا الجملة، شوف معناها، وقول لنفسك عرفتها ولا لأ.";
@@ -540,7 +543,7 @@ function renderRev(){
   const pic = c[2] ? '<div class="picwrap small"><div class="pic">' + c[2] + '</div></div>' : '';
   $("wrap").innerHTML = revBar() + '<div class="card">' + pic + '<div class="q">' + c[1] + '</div><div class="qhint">اكتب الكلمة بالإنجليزي</div></div>' +
    '<input id="ans" class="ans" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="type here...">' +
-   '<div class="row"><button class="pri" onclick="checkRev()">تحقق</button><button onclick="speakRev()">🔊 اسمع</button></div>' +
+   '<div class="row"><button onclick="checkRev()">تحقق</button><button onclick="speakRev()">🔊 اسمع</button></div>' +
    '<div class="row"><button onclick="revealRev()">مش فاكر</button><button onclick="nextRev()">التالي ←</button></div>';
   head((idx + 1) + " / " + today.length, known.size + " / " + BANK.length,
        "مراجعة بالكتابة • 🔥 " + streak() + " يوم", (idx + 1) / today.length * 100);
@@ -726,7 +729,7 @@ function showAdd(){
   $("wrap").innerHTML = '<div class="card"><div class="qhint">الكلمة بالإنجليزي</div><input id="ne" class="ans" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="word">' +
    '<div class="qhint" style="margin-top:14px">معناها بالعربي</div><input id="na" class="ans" type="text" autocomplete="off" placeholder="المعنى">' +
    '<div class="qhint" style="margin-top:14px">جملة مثال (اختياري)</div><input id="nx" class="ans" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="example sentence"></div>' +
-   '<div class="row"><button class="pri" onclick="saveAdd()">حفظ</button><button onclick="setMode(\'w\')">إلغاء</button></div>';
+   '<div class="row"><button onclick="saveAdd()">حفظ</button><button onclick="setMode(\'w\')">إلغاء</button></div>';
 }
 function saveAdd(){
   const en = ($("ne") && $("ne").value || "").trim();
@@ -741,11 +744,15 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
+  {v:"1.3.0", d:"28 ديسمبر 2026", items:[
+    "ألوان الأزرار اتوحّدت — كلها لون واحد، والزرار اللي بيكمّل هو الوحيد الملون",
+    "تاب «ترجمة» بقى بحث بس: تكتب الكلمة يظهر معناها على طول، من غير قوايم جاهزة"
+  ]},
   {v:"1.2.0", d:"28 ديسمبر 2026", items:[
     "القاموس الكامل: 114 ألف كلمة إنجليزي–عربي، تنزّله مرة واحدة ويشتغل بعدها أوفلاين",
     "تبحث عربي أو إنجليزي وتلاقي المعنى وتسمع النطق",
