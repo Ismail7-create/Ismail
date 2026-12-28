@@ -159,7 +159,7 @@
     if (!st.orders.length) {
       list.innerHTML =
         '<div class="empty"><b>مفيش أوردرات ' + (dayKey === todayKey() ? 'النهاردة' : 'في اليوم ده') + '</b>' +
-        '<small>اضغط زر «+ أوردر» تحت وتاني خطوة تكون مسجّلة.</small></div>';
+        '<small>اضغط «+ أوردر» تحت وسجّل أول أوردر في ثواني.</small></div>';
       return;
     }
     var sorted = st.orders.slice().sort(function (a, b) { return b.ts - a.ts; });
