@@ -84,6 +84,13 @@ button:active{transform:scale(.97)}
 .rng{flex:1;max-width:180px;accent-color:#7c6bff}
 .quick .rng{flex:none;max-width:none;width:100%;display:block;margin:4px 0 0}
 .seg{display:flex;gap:6px}
+.revseg{display:flex;gap:8px;width:100%;max-width:470px;margin-bottom:12px}
+.revseg button{flex:1;padding:11px 8px;font-size:13px;border-radius:14px;background:#14141f;border:1px solid #2a2a3d;color:#9aa0bd}
+.revseg button.on{background:linear-gradient(135deg,#7c6bff,#5b46ff);border-color:transparent;color:#fff;font-weight:700}
+.spdbox{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:108;display:none;gap:8px;background:#14141f;border:1px solid #2a2a3d;border-radius:18px;padding:10px;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+.spdbox.show{display:flex}
+.spdbox button{padding:12px 18px;font-size:14px;border-radius:14px;background:#1b1b28;border:1px solid #2e2e42;color:#dfe2ee}
+.spdbox button.on{background:linear-gradient(135deg,#7c6bff,#5b46ff);border-color:transparent;color:#fff;font-weight:700}
 .seg button{flex:0 0 auto;padding:8px 14px;font-size:13px;background:#14141f;border:1px solid #2a2a3d;color:#9aa0bd}
 .seg button.on{background:linear-gradient(135deg,#7c6bff,#5b46ff);border-color:transparent;color:#fff}
 .shint{font-size:11px;color:#5c6178;margin-top:8px}
@@ -117,6 +124,7 @@ button:active{transform:scale(.97)}
 </head>
 <body>
 <div id="dimmer"></div>
+<div id="spd" class="spdbox"><button id="spd1" onclick="setRate(1)"><span dir="ltr">×1</span></button><button id="spd075" onclick="setRate(0.75)"><span dir="ltr">×0.75</span></button><button id="spd05" onclick="setRate(0.5)"><span dir="ltr">×0.5</span></button></div>
 <div id="quick" class="quick"><div class="qtitle" id="qtitle"></div><input id="qrange" class="rng" type="range" min="0" max="100" oninput="quickSet(this.value)"><div class="qhint" id="qhint"></div></div>
 <div id="upbar" class="upbar"></div>
 <div id="splash" class="splash" onclick="hideSplash()"><div class="splashtop">تعلّم الإنجليزية بسهولة</div><div class="splashicon">E</div><div class="splashtitle">English Daily</div><div class="splashsub">كلمات وجمل ومراجعة، كل يوم</div><div class="splashmade">Made by<br><b>Eng. Ismail Ahmed</b></div></div>
@@ -147,6 +155,8 @@ function saveS(){ localStorage.setItem(SETKEY, JSON.stringify(S)); }
 function perDay(){ var n = S.perDay || 10; return (n === 10 || n === 20 || n === 30) ? n : 10; }
 
 let mode = "w";
+let revMode = "w";
+let revShown = false;
 let known = new Set(JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLDKEY) || "[]"));
 let sentDone = +(localStorage.getItem(SKEY) || 0);
 let custom = JSON.parse(localStorage.getItem(CKEY) || "[]");
@@ -186,16 +196,32 @@ function pickRev(){
   idx = 0; revChecked = false;
 }
 
+function revBar(){
+  return '<div class="revseg">' +
+    '<button class="' + (revMode === "w" ? "on" : "") + '" onclick="setRevMode(\'w\')">مراجعة الكلمات</button>' +
+    '<button class="' + (revMode === "s" ? "on" : "") + '" onclick="setRevMode(\'s\')">مراجعة الجمل</button>' +
+    '</div>';
+}
+function setRevMode(m){
+  revMode = m; revShown = false;
+  if(m === "w"){ pickRev(); } else { pickRevSent(); }
+  render();
+}
+function pickRevSent(){
+  const all = SENT.slice();
+  today = all.slice(0, 10);
+  idx = 0; revShown = false;
+}
 function setMode(m){
   mode = m;
   $("tabW").className = (m === "w") ? "on" : "";
   $("tabS").className = (m === "s") ? "on" : "";
   $("tabR").className = (m === "r") ? "on" : "";
   $("result").style.display = "none";
-  if(m === "w"){ pick(); } else if(m === "s"){ pickSent(); } else { pickRev(); }
+  if(m === "w"){ pick(); } else if(m === "s"){ pickSent(); } else if(revMode === "s"){ pickRevSent(); } else { pickRev(); }
   render();
 }
-function render(){ if(mode === "w"){ renderWord(); } else if(mode === "s"){ renderSent(); } else { renderRev(); } }
+function render(){ if(mode === "w"){ renderWord(); } else if(mode === "s"){ renderSent(); } else if(revMode === "s"){ renderRevSent(); } else { renderRev(); } }
 
 function head(pos, score, sub, pct){
   $("pos").innerHTML = pos ? '<span dir="ltr">' + pos + '</span>' : "";
@@ -222,8 +248,8 @@ function renderWord(){
   const pic = c[2] ? '<div class="picwrap"><div class="pic">' + c[2] + '</div></div>' : '';
   const ex  = c[3] ? '<div class="ex">' + esc(c[3]) + '</div>' : '';
   $("wrap").innerHTML = '<div class="card">' + pic + '<div class="word" style="font-size:' + (S.size || 32) + 'px">' + esc(c[0]) + '</div><div class="meaning">' + c[1] + '</div>' + ex + '</div>' +
-   '<div class="row"><button onclick="speak(false)">🔊 اسمع الكلمة</button><button onclick="speak(true)">🐢 بطيء</button></div>' +
-   (c[3] ? '<div class="row"><button onclick="speakEx(false)">📖 اسمع الجملة</button><button onclick="speakEx(true)">🐢 بطيء</button></div>' : '') +
+   '<div class="row"><button onclick="speak()">🔊 اسمع الكلمة</button><button onclick="toggleSpeed(event)">' + rateLabel() + '</button></div>' +
+   (c[3] ? '<div class="row"><button onclick="speakEx()">📖 اسمع الجملة</button><button onclick="toggleSpeed(event)">' + rateLabel() + '</button></div>' : '') +
    '<div class="row"><button class="listen" id="lisBtn" onclick="listen()">🎧 اختبر نطقي</button><button class="rec" id="recBtn" onclick="toggleRec()">🎙 سجّل</button></div>' +
    '<div class="row"><button onclick="mark()">✅ عرفتها</button><button class="pri" onclick="next()">التالي ←</button></div>';
   head((idx + 1) + " / " + today.length, known.size + " / " + BANK.length,
@@ -242,13 +268,37 @@ function renderSent(){
   if(idx >= today.length){ idx = today.length - 1; }
   const x = today[idx];
   $("wrap").innerHTML = '<div class="card"><div class="sent">' + esc(x[0]) + '</div><div class="meaning">' + x[1] + '</div></div>' +
-   '<div class="row"><button onclick="speakSent(false)">🔊 اسمع</button><button onclick="speakSent(true)">🐢 بطيء</button></div>' +
+   '<div class="row"><button onclick="speakSent()">🔊 اسمع</button><button onclick="toggleSpeed(event)">' + rateLabel() + '</button></div>' +
    '<div class="row"><button class="listen" id="lisBtn" onclick="listen()">🎧 اختبر نطقي</button><button class="rec" id="recBtn" onclick="toggleRec()">🎙 سجّل</button></div>' +
    '<div class="row"><button class="pri" onclick="nextSent()">التالي ←</button></div>';
   head((idx + 1) + " / " + today.length, Math.min(sentDone + idx, total) + " / " + total,
        "تسميع جمل • 🔥 " + streak() + " يوم", (idx + 1) / today.length * 100);
   $("audio").style.display = "none";
 }
+
+function renderRevSent(){
+  $("result").style.display = "none";
+  if(today.length === 0){
+    head("", "", "", 100);
+    $("wrap").innerHTML = revBar() + '<div class="fin"><div class="finico">💬</div><h2>مفيش جمل للمراجعة</h2><p>روح تاب «جمل» الأول، وبعدها ارجع هنا تراجع اللي خدته.</p><button class="pri" onclick="setMode(\'s\')">روح للجمل</button></div>';
+    return;
+  }
+  if(idx >= today.length){ idx = today.length - 1; }
+  const x = today[idx];
+  const meaning = revShown ? '<div class="meaning">' + x[1] + '</div>' : '<div class="qhint">اقراها في سرك، وبعدين شوف المعنى</div>';
+  $("wrap").innerHTML = revBar() +
+    '<div class="card"><div class="sent">' + esc(x[0]) + '</div>' + meaning + '</div>' +
+    '<div class="row"><button onclick="speakSent()">🔊 اسمع</button><button onclick="toggleSpeed(event)">' + rateLabel() + '</button></div>' +
+    '<div class="row"><button onclick="revToggle()">👁 شوف المعنى</button></div>' +
+    '<div class="row"><button onclick="revSentNo()">❌ مش فاكر</button><button class="pri" onclick="revSentYes()">✅ عرفتها</button></div>';
+  head((idx + 1) + " / " + today.length, known.size + " / " + BANK.length,
+       "مراجعة الجمل • 🔥 " + streak() + " يوم", (idx + 1) / today.length * 100);
+  $("hint").textContent = "اقرا الجملة، شوف معناها، وقول لنفسك عرفتها ولا لأ.";
+  $("audio").style.display = "none";
+}
+function revToggle(){ revShown = !revShown; render(); }
+function revSentYes(){ revShown = false; if(idx < today.length - 1){ idx++; } render(); }
+function revSentNo(){ revShown = true; if(window.speechSynthesis){ speechSynthesis.cancel(); say(today[idx][0]); } render(); }
 
 function renderRev(){
   $("result").style.display = "none";
@@ -265,7 +315,7 @@ function renderRev(){
   const c = today[idx];
   revChecked = false;
   const pic = c[2] ? '<div class="picwrap small"><div class="pic">' + c[2] + '</div></div>' : '';
-  $("wrap").innerHTML = '<div class="card">' + pic + '<div class="q">' + c[1] + '</div><div class="qhint">اكتب الكلمة بالإنجليزي</div></div>' +
+  $("wrap").innerHTML = revBar() + '<div class="card">' + pic + '<div class="q">' + c[1] + '</div><div class="qhint">اكتب الكلمة بالإنجليزي</div></div>' +
    '<input id="ans" class="ans" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="type here...">' +
    '<div class="row"><button class="pri" onclick="checkRev()">تحقق</button><button onclick="speakRev()">🔊 اسمع</button></div>' +
    '<div class="row"><button onclick="revealRev()">مش فاكر</button><button onclick="nextRev()">التالي ←</button></div>';
@@ -325,30 +375,46 @@ function bestVoice(){
   }
   return pool.find(v => /Google|Samsung|Microsoft|Natural/i.test(v.name)) || pool[0];
 }
-function say(text, slow){
+function rateFactor(){ var r = (typeof S.rate === "number") ? S.rate : 1; return (r === 1 || r === 0.75 || r === 0.5) ? r : 1; }
+function rateLabel(){ var r = rateFactor(); return '⚡ <span dir="ltr">×' + r + '</span>'; }
+function toggleSpeed(ev){
+  if(ev && ev.stopPropagation) ev.stopPropagation();
+  const b = $("spd"); if(!b) return;
+  $("spd1").className = rateFactor() === 1 ? "on" : "";
+  $("spd075").className = rateFactor() === 0.75 ? "on" : "";
+  $("spd05").className = rateFactor() === 0.5 ? "on" : "";
+  b.classList.toggle("show");
+}
+function setRate(v){
+  S.rate = v; saveS();
+  const b = $("spd"); if(b) b.classList.remove("show");
+  render();
+  say("This is the new speed.", false);
+}
+function say(text){
   if(!window.speechSynthesis) return;
   const a = new SpeechSynthesisUtterance(text);
-  a.lang = "en-US"; a.rate = slow ? 0.6 : 0.85; a.pitch = 1;
+  a.lang = "en-US"; a.rate = Math.max(0.3, 0.85 * rateFactor()); a.pitch = 1;
   a.volume = (typeof S.vol === "number") ? S.vol : 1;
   const v = bestVoice(); if(v) a.voice = v;
   speechSynthesis.speak(a);
 }
-function speak(slow){
+function speak(){
   if(!window.speechSynthesis) return;
   speechSynthesis.cancel();
   const c = today[idx];
-  say(c[0], slow);
+  say(c[0]);
 }
-function speakEx(slow){
+function speakEx(){
   if(!window.speechSynthesis) return;
   speechSynthesis.cancel();
   const c = today[idx];
-  if(c && c[3]) say(c[3], slow);
+  if(c && c[3]) say(c[3]);
 }
-function speakSent(slow){
+function speakSent(){
   if(!window.speechSynthesis) return;
   speechSynthesis.cancel();
-  say(today[idx][0], slow);
+  say(today[idx][0]);
 }
 function next(){ if(idx < today.length - 1){ idx++; render(); } }
 function mark(){
@@ -383,14 +449,15 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.3.1";
+const VERSION = "1.4.0";
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
-  {v:"1.3.1", d:"28 ديسمبر 2026", items:[
-    "شريط الصوت وشريط السطوع بقوا بعرض الشاشة كله، مش نصه",
-    "تحسينات صغيرة في الشكل"
+  {v:"1.4.0", d:"28 ديسمبر 2026", items:[
+    "تاب «مراجعة» بقى فيه قسمين: مراجعة الكلمات ومراجعة الجمل",
+    "زرار «بطيء» اتغيّر لزرار السرعة: تدوس عليه تختار ×1 أو ×0.75 أو ×0.5",
+    "السرعة اللي تختارها بتتحفظ وبتشتغل على كل الأصوات في التطبيق"
   ]}
 ];
 function esc2(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -633,6 +700,7 @@ function listen(){
 }
 
 document.addEventListener("click", function(e){ var q = $("quick"); if(!q || !q.classList.contains("show")) return; if(q.contains(e.target)) return; if(e.target.closest && e.target.closest(".hbtn")) return; q.classList.remove("show"); quickKind = null; });
+document.addEventListener("click", function(e){ var b = $("spd"); if(!b || !b.classList.contains("show")) return; if(b.contains(e.target)) return; b.classList.remove("show"); });
 applyBright();
 pick(); render();
 setTimeout(hideSplash, 2400);
@@ -641,6 +709,6 @@ setTimeout(checkWhatsNew, 3000);
 </script>
 <div class="foot"><span>م/ إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
 <div id="sheet" class="sheet"></div>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=13",{updateViaCache:"none"});});}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=14",{updateViaCache:"none"});});}</script>
 </body>
 </html>
