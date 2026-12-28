@@ -137,6 +137,13 @@ SEED = """(function(){
         var sb = document.querySelector('#privacy-sheet .sheet-body');
         if (sb) sb.scrollTop = sb.scrollHeight;
       }, 1200);
+    } else if (shot === 'license') {
+      document.querySelector('[data-go="settings"]').click();
+      setTimeout(function(){ document.getElementById('license-open').click(); }, 120);
+      setTimeout(function(){
+        var sb = document.querySelector('#license-sheet .sheet-body');
+        if (sb) sb.scrollTop = sb.scrollHeight;
+      }, 700);
     } else if (shot === 'privacy') {
       document.querySelector('[data-go="settings"]').click();
       setTimeout(function(){ document.getElementById('privacy-open').click(); }, 120);

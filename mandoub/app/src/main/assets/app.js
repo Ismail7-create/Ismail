@@ -5,10 +5,16 @@
   'use strict';
 
   var STORE = 'mandoub.v1';
-  var VERSION = '1.2.9';
-  var BUILD = 12;
+  var VERSION = '1.2.10';
+  var BUILD = 13;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.2.10', d: '29 ديسمبر 2026', items: [
+      'زرار «تواصل معايا على واتساب» بيفتح واتساب برسالة جاهزة: «السلام عليكم ورحمة الله وبركاته» — في «حول» وفي سياسة الخصوصية وفي حقوق الملكية',
+      'نص زرار الواتساب بقى في نص الزرار بالظبط، والنص الطويل بيلف في النص مش بيروح على جنب',
+      'زرار «اقترح فكرة أو ميزة» زي ما هو برسالته الجاهزة',
+      'في «حول»: خط رفيع فاصل بين الاسم وتعريف التطبيق'
+    ]},
     { v: '1.2.9', d: '29 ديسمبر 2026', items: [
       'أيقونة التطبيق الجديدة: M مونوجرام على خلفية خضرا متدرجة — الأيقونة على الشاشة الرئيسية، والأيقونة التكيفية، وشاشة البداية',
       'أسهم التاريخ في الهيدر بقت لبرّه: الشمال بيشاور شمال واليمين بيشاور يمين',
@@ -1155,9 +1161,16 @@
     }
     try { window.open(url, '_blank'); } catch (e) {}
   }
+  /* كل زرار واتساب بيفتح المحادثة برسالة جاهزة، ما عدا «اقترح فكرة أو ميزة» */
+  var WA_NUMBER = '201026458542';
+  var WA_GREETING = 'السلام عليكم ورحمة الله وبركاته';
+  function waLink(msg) {
+    return 'https://wa.me/' + WA_NUMBER + (msg ? '?text=' + encodeURIComponent(msg) : '');
+  }
+  function contactMe() { openOutside(waLink(WA_GREETING)); }
   function suggestIdea() {
     var msg = 'فكرة أو ميزة في تطبيق المندوب: ';
-    openOutside('https://wa.me/201026458542?text=' + encodeURIComponent(msg));
+    openOutside(waLink(msg));
   }
 
   /* ---------------- splash ---------------- */
@@ -1293,9 +1306,9 @@
     on('license-open', 'click', function () { openSheet('license-sheet'); });
     on('license-close', 'click', function () { closeSheet('license-sheet'); });
     on('license-ok', 'click', function () { closeSheet('license-sheet'); });
-    on('wa-contact', 'click', function () { openOutside('https://wa.me/201026458542'); });
-    on('license-wa', 'click', function () { openOutside('https://wa.me/201026458542'); });
-    on('privacy-wa', 'click', function () { openOutside('https://wa.me/201026458542'); });
+    on('wa-contact', 'click', contactMe);
+    on('license-wa', 'click', contactMe);
+    on('privacy-wa', 'click', contactMe);
     on('suggest-idea', 'click', suggestIdea);
     on('f-cash', 'input', function () {
       var total = round2(num(amt, 0));
