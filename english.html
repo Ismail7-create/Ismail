@@ -163,6 +163,12 @@ button:active{transform:scale(.97)}
 .trar{font-size:12.5px;color:#9aa0bd;margin-top:3px}
 .trspk{flex:0 0 auto;background:#14141f;border:1px solid #2a2a3d;color:#c9cde0;border-radius:10px;padding:8px 11px;font-size:12.5px}
 .cright{font-size:10px;color:#4d5271;margin-top:10px;letter-spacing:.2px}
+.about .wabtn{display:block;width:100%;box-sizing:border-box;margin-top:10px}
+.about .wabtn + .wabtn{margin-top:12px}
+.aboutlink{display:inline-block;margin-top:12px;font-size:11.5px;color:#7c6bff;text-decoration:none;border-bottom:1px dashed rgba(124,107,255,.5);padding-bottom:2px}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:150;overflow:hidden}
+.fx i{position:absolute;width:9px;height:15px;border-radius:2px;opacity:0;animation:fxfly 3.2s ease-out forwards}
+@keyframes fxfly{0%{opacity:1;transform:translate(0,0) rotate(0deg) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--rot)) scale(.9)}}
 .bcode{width:100%;height:96px;background:#0d0d15;border:1px solid #2a2a3d;border-radius:12px;color:#9aa0bd;font-size:10.5px;padding:10px;direction:ltr;text-align:left;font-family:monospace;margin-top:10px}
 </style>
 </head>
@@ -314,6 +320,25 @@ function quizNext(){
   renderQuiz();
 }
 function quizRestart(){ newQuiz(); render(); }
+function celebrate(){
+  var old = document.getElementById("fx"); if(old) old.remove();
+  var box = document.createElement("div"); box.className = "fx"; box.id = "fx";
+  var colors = ["#7c6bff","#ff5c8a","#ffd166","#4ade80","#38bdf8","#f97316","#f472b6"];
+  for(var i=0;i<72;i++){
+    var p = document.createElement("i");
+    var left = (i % 2 === 0);
+    p.style.background = colors[i % colors.length];
+    p.style.left = left ? "0%" : "100%";
+    p.style.top = (25 + Math.random()*55) + "%";
+    p.style.animationDelay = (Math.random()*0.45).toFixed(2) + "s";
+    p.style.setProperty("--dx", ((left ? 1 : -1) * (45 + Math.random()*55)).toFixed(1) + "vw");
+    p.style.setProperty("--dy", (Math.random()*70 - 25).toFixed(1) + "vh");
+    p.style.setProperty("--rot", Math.round(Math.random()*720 - 360) + "deg");
+    box.appendChild(p);
+  }
+  document.body.appendChild(box);
+  setTimeout(function(){ if(box) box.remove(); }, 4000);
+}
 function renderQuiz(){
   $("result").style.display = "none";
   if(!quiz) newQuiz();
@@ -323,6 +348,7 @@ function renderQuiz(){
     return;
   }
   if(quiz.i >= quiz.qs.length){
+    if(!quiz.done){ quiz.done = true; celebrate(); }
     const total = quiz.qs.length, pct = Math.round(quiz.score / total * 100);
     const ico = pct >= 80 ? "🏆" : (pct >= 50 ? "💪" : "📚");
     const msg = pct >= 80 ? "ممتاز!" : (pct >= 50 ? "كويس، كمّل تدريب" : "محتاج مراجعة");
@@ -750,13 +776,13 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.2.0";
-const BUILD = 13;
+const VERSION = "1.3.0";
+const BUILD = 14;
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
-  {v:"1.2.0", b:13, d:"28 ديسمبر 2026", items:[
+  {v:"1.3.0", b:14, d:"28 ديسمبر 2026", items:[
     "القاموس الكامل بينزّل لوحده أول مرة تفتح «ترجمة»، وبعدها أوفلاين للأبد",
     "شاشة التحديث بقت بشاشة كاملة، وفي آخرها «تحديث» و«إلغاء»",
     "إشعارات: تذكير بالتعلم، وخبر لما ينزل تحديث",
@@ -765,7 +791,9 @@ const CHANGELOG = [
     "نسخة احتياطية: تحفظ تقدمك في كود، وترجّعه على أي فون",
     "صفحة سياسة خصوصية واضحة",
     "التحديث بقى يظهر من أول فتحة، مش بعد فتحتين",
-    "حقوق الملكية مكتوبة في التطبيق وفي ملف ترخيص في الريبو"
+    "حقوق الملكية مكتوبة في التطبيق وفي ملف ترخيص في الريبو",
+    "احتفال بالشمع الناري لما تخلص العشرة أسئلة في الاختبار",
+    "شاشة «حول» اتظبطت: الأزرار اتفرقت، ومصادر البيانات بقت في سطر واحد"
   ]}
 ];
 function esc2(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -865,9 +893,9 @@ function openSettings(){
     '<div class="sect">حول</div>' +
     '<div class="about"><div class="aboutname">م/ إسماعيل أحمد</div>' +
       '<div class="abouttxt">تطبيق تعلّم إنجليزي عربي الأول، مبني حوالين كلام الشغل والحياة اليومية. بيعمل أوفلاين بالكامل.</div>' +
-      '<div class="abouttxt" style="font-size:10.5px;opacity:.7;margin-top:8px">بيانات القاموس من Wiktionary (CC BY-SA 4.0) عن طريق kaikki.org، ومن FreeDict (GPL) عن طريق freedict.org.</div>' +
       '<a class="wabtn" href="https://wa.me/201026458542" target="_blank" rel="noopener">تواصل معايا على واتساب</a>' +
       '<a class="wabtn" style="margin-top:8px" href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>' +
+      '<a class="aboutlink" href="./LICENSE.md" target="_blank" rel="noopener">مصادر البيانات والترخيص</a>' +
       '<div class="cright">© ٢٠٢٦ إسماعيل أحمد — كل الحقوق محفوظة</div>' +
       '<div class="endline">تجربة سعيدة</div>' +
       '<div class="endname">م/ إسماعيل أحمد</div></div>' +
