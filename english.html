@@ -111,6 +111,11 @@ button:active{transform:scale(.97)}
 .qtitle{font-size:13px;color:#dfe2ee;margin-bottom:12px;text-align:center}
 .qhint{font-size:11px;color:#5c6178;margin-top:10px;text-align:center;line-height:1.7}
 #dimmer{position:fixed;inset:0;background:#000;pointer-events:none;z-index:104;opacity:0}
+.instbar{position:fixed;left:12px;right:12px;bottom:14px;z-index:107;display:none;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#7c6bff,#5b46ff);color:#fff;font-size:12.5px;box-shadow:0 12px 30px rgba(109,92,255,.45)}
+.instbar.show{display:flex}
+.instbar span{flex:1;line-height:1.6}
+.instbar button{flex:0 0 auto;background:#fff;color:#3b2bd6;border:none;padding:9px 14px;border-radius:12px;font-weight:700;font-size:13px}
+.instbar button.xi{background:transparent;color:#fff;font-weight:400;font-size:16px;padding:4px 6px}
 .upbar{position:fixed;left:12px;right:12px;top:10px;z-index:105;display:none;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#7c6bff,#5b46ff);color:#fff;font-size:13px;box-shadow:0 12px 30px rgba(109,92,255,.45)}
 .upbar.show{display:flex}
 .upbar span{flex:1;line-height:1.7}
@@ -124,6 +129,7 @@ button:active{transform:scale(.97)}
 </head>
 <body>
 <div id="dimmer"></div>
+<div id="instbar" class="instbar"><span>ثبّت التطبيق على الشاشة، يفتح زي أي تطبيق من غير كروم</span><button onclick="installApp()">ثبّت</button><button class="xi" onclick="skipInstall()">✕</button></div>
 <div id="spd" class="spdbox"><button id="spd1" onclick="setRate(1)"><span dir="ltr">×1</span></button><button id="spd075" onclick="setRate(0.75)"><span dir="ltr">×0.75</span></button><button id="spd05" onclick="setRate(0.5)"><span dir="ltr">×0.5</span></button></div>
 <div id="quick" class="quick"><div class="qtitle" id="qtitle"></div><input id="qrange" class="rng" type="range" min="0" max="100" oninput="quickSet(this.value)"><div class="qhint" id="qhint"></div></div>
 <div id="upbar" class="upbar"></div>
@@ -375,6 +381,28 @@ function bestVoice(){
   }
   return pool.find(v => /Google|Samsung|Microsoft|Natural/i.test(v.name)) || pool[0];
 }
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", function(e){ try{ e.preventDefault(); }catch(x){} deferredPrompt = e; maybeShowInstall(); });
+window.addEventListener("appinstalled", function(){ deferredPrompt = null; hideInstBar(); toast("تم التثبيت ✓"); });
+function isStandalone(){ try{ return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true; }catch(e){ return false; } }
+function maybeShowInstall(){
+  if(isStandalone()) return;
+  if(!deferredPrompt) return;
+  try{ if(localStorage.getItem("eng_inst_skip") === "1") return; }catch(e){}
+  const b = $("instbar"); if(b) b.classList.add("show");
+}
+function hideInstBar(){ const b = $("instbar"); if(b) b.classList.remove("show"); }
+function skipInstall(){ try{ localStorage.setItem("eng_inst_skip","1"); }catch(e){} hideInstBar(); }
+function installApp(){
+  if(!deferredPrompt){
+    toast("من قايمة كروم (⋮) اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»");
+    return;
+  }
+  try{ deferredPrompt.prompt(); }catch(e){}
+  const p = deferredPrompt;
+  deferredPrompt = null;
+  if(p && p.userChoice){ p.userChoice.then(function(){ hideInstBar(); }).catch(function(){}); } else { hideInstBar(); }
+}
 function rateFactor(){ var r = (typeof S.rate === "number") ? S.rate : 1; return (r === 1 || r === 0.75 || r === 0.5) ? r : 1; }
 function rateLabel(){ var r = rateFactor(); return '⚡ <span dir="ltr">×' + r + '</span>'; }
 function toggleSpeed(ev){
@@ -449,15 +477,15 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
-  {v:"1.4.0", d:"28 ديسمبر 2026", items:[
-    "تاب «مراجعة» بقى فيه قسمين: مراجعة الكلمات ومراجعة الجمل",
-    "زرار «بطيء» اتغيّر لزرار السرعة: تدوس عليه تختار ×1 أو ×0.75 أو ×0.5",
-    "السرعة اللي تختارها بتتحفظ وبتشتغل على كل الأصوات في التطبيق"
+  {v:"1.5.0", d:"28 ديسمبر 2026", items:[
+    "زرار «ثبّت التطبيق» جوه التطبيق وفي الإعدادات — يخليه يفتح زي أي تطبيق من الشاشة الرئيسية",
+    "شريط تثبيت بيظهر مرة واحدة تحت، وتقدر تقفله",
+    "لو التطبيق متثبت خلاص، بيقولك كده في الإعدادات"
   ]}
 ];
 function esc2(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -546,6 +574,10 @@ function openSettings(){
     '<div class="srow"><span>حجم الكلمة</span><input id="sz" class="rng" type="range" min="22" max="48" value="' + (S.size || 32) + '" oninput="setSizeLive(this.value)"></div>' +
     '<div class="srow"><button class="ghost" onclick="shareApp()">شارك التطبيق</button></div>' +
 
+    '<div class="sect">التطبيق</div>' +
+    (isStandalone()
+      ? '<div class="srow"><span>التطبيق متثبت على الشاشة ✓</span></div>'
+      : '<div class="srow"><span>ثبّت التطبيق على الشاشة</span><button class="ghost" onclick="installApp()">ثبّت</button></div>') +
     '<div class="sect">التحديثات</div>' +
     '<div class="srow"><span>الإصدار ' + VERSION + '</span><button class="ghost" onclick="checkUpdate(false)">تحقق من التحديثات</button></div>' +
     '<div class="srow"><span>الجديد في النسخة</span><button class="ghost" onclick="showWhatsNew()">اعرض</button></div>' +
@@ -705,10 +737,11 @@ applyBright();
 pick(); render();
 setTimeout(hideSplash, 2400);
 setTimeout(function(){ checkUpdate(true); }, 3200);
+setTimeout(maybeShowInstall, 4200);
 setTimeout(checkWhatsNew, 3000);
 </script>
 <div class="foot"><span>م/ إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
 <div id="sheet" class="sheet"></div>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=14",{updateViaCache:"none"});});}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=15",{updateViaCache:"none"});});}</script>
 </body>
 </html>
