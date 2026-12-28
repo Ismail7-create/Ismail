@@ -109,7 +109,7 @@ button:active{transform:scale(.97)}
 </head>
 <body>
 <div id="upbar" class="upbar"></div>
-<div id="splash" class="splash" onclick="hideSplash()"><div class="splashtop">تعلّم الإنجليزية بسهولة</div><div class="splashicon">E</div><div class="splashtitle">English Daily</div><div class="splashsub">كلمات وجمل ومراجعة، كل يوم</div><div class="splashmade">Made by<br><b>م/ Ismail Ahmed</b></div></div>
+<div id="splash" class="splash" onclick="hideSplash()"><div class="splashtop">تعلّم الإنجليزية بسهولة</div><div class="splashicon">E</div><div class="splashtitle">English Daily</div><div class="splashsub">كلمات وجمل ومراجعة، كل يوم</div><div class="splashmade">Made by<br><b>Eng. Ismail Ahmed</b></div></div>
 <header><span id="pos">—</span><span id="score">—</span><button class="gear" onclick="openSettings()">⚙</button></header>
 <div class="sub" id="sub">—</div>
 <div class="bar"><i id="fill"></i></div>
@@ -367,29 +367,15 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
-  {v:"1.2.0", d:"28 ديسمبر 2026", items:[
-    "شاشة «الجديد في النسخة» بتوريك كل اللي اتضاف، نسخة بنسخة",
-    "أول ما تفتح نسخة جديدة، الإشعار بيظهر لوحده ويقولك إيه اللي اتغير",
-    "زرار «تحديث» بقى يعرض أهم المميزات الجديدة قبل ما تنزّل",
-    "تقدر تشوف سجل التحديثات كله من الإعدادات في أي وقت",
-    "اسمك بقى «م/ إسماعيل أحمد» في شاشة البداية والإعدادات والفوتر"
-  ]},
-  {v:"1.1.0", d:"28 ديسمبر 2026", items:[
-    "زرار «تحقق من التحديثات» في الإعدادات",
-    "شريط إشعار فوق أول ما يبقى فيه نسخة جديدة",
-    "تحديث بضغطة واحدة من غير ما تخرج من التطبيق",
-    "زرار «اقترح فكرة أو ميزة» يوصلك على واتساب على طول"
-  ]},
-  {v:"1.0.0", d:"27 ديسمبر 2026", items:[
-    "شاشة بداية باسم التطبيق",
-    "إعدادات كاملة: الصوت، عدد الكلمات، حجم الكلمة",
-    "يعمل أوفلاين بالكامل، ويتثبّت على الشاشة الرئيسية",
-    "صفحة «حول» فيها طريقة التواصل"
+  {v:"1.2.1", d:"28 ديسمبر 2026", items:[
+    "«الجديد في النسخة» بقى يعرض تحديث النسخة الحالية بس، من غير النسخ القديمة",
+    "الإصدار بيظهر في الإعدادات وبيتحدث لوحده",
+    "تحسينات صغيرة في الشكل والسرعة"
   ]}
 ];
 function esc2(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -397,7 +383,7 @@ function showWhatsNew(onlyVer){
   let el = document.getElementById("wn");
   if(!el){ el = document.createElement("div"); el.id = "wn"; el.className = "sheet"; document.body.appendChild(el); }
   let body = "";
-  const list = onlyVer ? CHANGELOG.filter(function(c){ return c.v === onlyVer; }) : CHANGELOG;
+  const list = CHANGELOG.filter(function(c){ return c.v === VERSION; });
   if(!list.length){ body = '<div class="shint">مفيش تفاصيل مسجّلة للنسخة دي.</div>'; }
   list.forEach(function(c, idx){
     const tag = idx === 0 ? '<span class="wntag">جديد</span>' : '';
@@ -609,6 +595,6 @@ setTimeout(checkWhatsNew, 3000);
 </script>
 <div class="foot"><span>م/ إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
 <div id="sheet" class="sheet"></div>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=10",{updateViaCache:"none"});});}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=11",{updateViaCache:"none"});});}</script>
 </body>
 </html>
