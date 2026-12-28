@@ -148,6 +148,18 @@ button:active{transform:scale(.97)}
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#08080f">
 <link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+.tabs{gap:6px}
+.tabs button{padding:10px 0;font-size:12.5px}
+.qopt{display:block;width:100%;max-width:470px;text-align:center;margin-top:8px;padding:14px 12px;font-size:14.5px;border-radius:14px;background:#14141f;border:1px solid #2a2a3d;color:#dfe2ee}
+.qopt.ok{background:#0f2a1a;border-color:#1f9d55;color:#8ef0b4}
+.qopt.bad{background:#2a0d14;border-color:#e11d48;color:#f7a1b6}
+.trq{width:100%;max-width:470px;padding:13px 14px;border-radius:14px;background:#14141f;border:1px solid #2a2a3d;color:#e9e9f2;font-size:14px;margin-top:10px}
+.trrow{width:100%;max-width:470px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-bottom:1px solid #1d1d2b}
+.trrow b{font-size:15px;color:#fff;font-weight:600}
+.trar{font-size:12.5px;color:#9aa0bd;margin-top:3px}
+.trspk{flex:0 0 auto;background:#14141f;border:1px solid #2a2a3d;color:#c9cde0;border-radius:10px;padding:8px 11px;font-size:12.5px}
+</style>
 </head>
 <body>
 <div id="dimmer"></div>
@@ -160,8 +172,8 @@ button:active{transform:scale(.97)}
 <header><span id="pos">—</span><span id="score">—</span><span class="hgroup"><button class="hbtn" onclick="toggleQuick(event,'vol')">🔊</button><button class="hbtn" onclick="toggleQuick(event,'bri')">☀️</button><button class="gear" onclick="openSettings()">⚙</button></span></header>
 <div class="sub" id="sub">—</div>
 <div class="bar"><i id="fill"></i></div>
-<div class="tabs"><button id="tabW" class="on" onclick="setMode('w')">كلمات</button><button id="tabS" onclick="setMode('s')">جمل</button><button id="tabR" onclick="setMode('r')">مراجعة</button></div>
-<div class="mini"><button onclick="showAdd()">+ ضيف كلمة من عندك</button></div>
+<div class="tabs"><button id="tabW" class="on" onclick="setMode('w')">كلمات</button><button id="tabS" onclick="setMode('s')">جمل</button><button id="tabR" onclick="setMode('r')">مراجعة</button><button id="tabQ" onclick="setMode('q')">اختبار</button><button id="tabT" onclick="setMode('t')">ترجمة</button></div>
+<div class="mini" id="mini"><button onclick="showAdd()">+ ضيف كلمة من عندك</button></div>
 <div id="wrap"></div>
 <div class="result" id="result"></div>
 <audio id="audio" controls></audio>
@@ -243,14 +255,144 @@ function pickRevSent(){
 }
 function setMode(m){
   mode = m;
-  $("tabW").className = (m === "w") ? "on" : "";
-  $("tabS").className = (m === "s") ? "on" : "";
-  $("tabR").className = (m === "r") ? "on" : "";
+  const tabs = {w:"tabW", s:"tabS", r:"tabR", q:"tabQ", t:"tabT"};
+  for(const k in tabs){ const el = $(tabs[k]); if(el) el.className = (m === k) ? "on" : ""; }
   $("result").style.display = "none";
-  if(m === "w"){ pick(); } else if(m === "s"){ pickSent(); } else if(revMode === "s"){ pickRevSent(); } else { pickRev(); }
+  const mini = $("mini"); if(mini) mini.style.display = (m === "w" || m === "s") ? "" : "none";
+  const hnt = $("hint"); if(hnt) hnt.style.display = (m === "q" || m === "t") ? "none" : "";
+  if(m === "w"){ pick(); }
+  else if(m === "s"){ pickSent(); }
+  else if(m === "q"){ if(!quiz) newQuiz(); }
+  else if(m === "t"){ }
+  else if(revMode === "s"){ pickRevSent(); }
+  else { pickRev(); }
   render();
 }
-function render(){ if(mode === "w"){ renderWord(); } else if(mode === "s"){ renderSent(); } else if(revMode === "s"){ renderRevSent(); } else { renderRev(); } }
+function render(){
+  if(mode === "w"){ renderWord(); }
+  else if(mode === "s"){ renderSent(); }
+  else if(mode === "q"){ renderQuiz(); }
+  else if(mode === "t"){ renderTr(); }
+  else if(revMode === "s"){ renderRevSent(); }
+  else { renderRev(); }
+}
+
+/* ---------- quiz ---------- */
+let quiz = null;
+function shuffleArr(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function newQuiz(){
+  const learned = BANK.filter(function(b){ return known.has(b[0].toLowerCase()); });
+  const base = learned.length >= 10 ? learned : BANK;
+  const src = shuffleArr(base.slice());
+  const qs = [];
+  for(let i=0;i<src.length && qs.length<10;i++){
+    const w = src[i];
+    const others = shuffleArr(BANK.filter(function(b){ return b[1] !== w[1] && b[0] !== w[0]; })).slice(0,3);
+    if(others.length < 3) continue;
+    const dir = (qs.length % 2 === 0) ? "en2ar" : "ar2en";
+    const all = shuffleArr([w].concat(others));
+    qs.push({w:w, dir:dir, opts: all.map(function(o){ return {t: (dir === "en2ar" ? o[1] : o[0]), ok: o[0] === w[0]}; })});
+  }
+  quiz = {qs:qs, i:0, score:0, chosen:-1};
+}
+function quizPick(k){
+  if(!quiz || quiz.chosen >= 0) return;
+  const q = quiz.qs[quiz.i];
+  quiz.chosen = k;
+  if(q.opts[k] && q.opts[k].ok) quiz.score++;
+  renderQuiz();
+  speakNow(q.w[0]);
+}
+function quizNext(){
+  if(!quiz) return;
+  quiz.i++; quiz.chosen = -1;
+  renderQuiz();
+}
+function quizRestart(){ newQuiz(); render(); }
+function renderQuiz(){
+  $("result").style.display = "none";
+  if(!quiz) newQuiz();
+  if(!quiz.qs.length){
+    head("", "", "", 100);
+    $("wrap").innerHTML = '<div class="fin"><div class="finico">📚</div><h2>مفيش كلمات كفاية للاختبار</h2><p>افتح تاب «كلمات» الأول.</p></div>';
+    return;
+  }
+  if(quiz.i >= quiz.qs.length){
+    const total = quiz.qs.length, pct = Math.round(quiz.score / total * 100);
+    const ico = pct >= 80 ? "🏆" : (pct >= 50 ? "💪" : "📚");
+    const msg = pct >= 80 ? "ممتاز!" : (pct >= 50 ? "كويس، كمّل تدريب" : "محتاج مراجعة");
+    head("", quiz.score + " / " + total, "نتيجة الاختبار", 100);
+    $("wrap").innerHTML = '<div class="fin"><div class="finico">' + ico + '</div><h2>' + msg + '</h2><p>جبت ' + quiz.score + ' من ' + total + ' — ' + pct + '%</p></div>' +
+      '<div class="row"><button class="pri" onclick="quizRestart()">اختبار جديد</button><button onclick="setMode(\'r\')">روح للمراجعة</button></div>';
+    return;
+  }
+  const q = quiz.qs[quiz.i];
+  const prompt = q.dir === "en2ar" ? q.w[0] : q.w[1];
+  const sub = q.dir === "en2ar" ? "اختر المعنى بالعربي" : "اختر الكلمة بالإنجليزي";
+  let html = '<div class="card"><div class="word" style="font-size:30px"' + (q.dir === "en2ar" ? ' dir="ltr"' : '') + '>' + esc(prompt) + '</div><div class="meaning">' + sub + '</div></div>';
+  q.opts.forEach(function(o, k){
+    let cls = "qopt";
+    if(quiz.chosen >= 0){
+      if(o.ok) cls += " ok";
+      else if(k === quiz.chosen) cls += " bad";
+    }
+    html += '<button class="' + cls + '"' + (q.dir === "ar2en" ? ' dir="ltr"' : '') + ' onclick="quizPick(' + k + ')">' + esc(o.t) + '</button>';
+  });
+  if(quiz.chosen >= 0){
+    html += '<div class="row"><button class="pri" onclick="quizNext()">' + (quiz.i === quiz.qs.length - 1 ? "شوف النتيجة" : "التالي ←") + '</button></div>';
+  }
+  $("wrap").innerHTML = html;
+  head((quiz.i + 1) + " / " + quiz.qs.length, quiz.score + " صح", "اختبار سريع", (quiz.i / quiz.qs.length) * 100);
+}
+
+/* ---------- dictionary / translate ---------- */
+let trQ = "";
+function renderTr(){
+  $("result").style.display = "none";
+  head("", BANK.length + " كلمة", "القاموس — اكتب عربي أو إنجليزي", 100);
+  $("wrap").innerHTML = '<input id="trq" class="trq" dir="auto" placeholder="اكتب كلمة عربي أو إنجليزي..." value="' + esc(trQ) + '" oninput="trSearch(this.value)">' +
+    '<div id="trres" style="width:100%;max-width:470px;margin-top:6px"></div>';
+  trFill();
+}
+function trSearch(v){ trQ = v; trFill(); }
+function sayBank(i){ const b = BANK[i]; if(b) speakNow(b[0]); }
+function saySent(i){ const x = SENT[i]; if(x) speakNow(x[0]); }
+function trFill(){
+  const box = $("trres"); if(!box) return;
+  const raw = trQ.trim();
+  const q = raw.toLowerCase();
+  let words = [], sents = [];
+  if(q){
+    words = BANK.map(function(b, i){ return {b:b, i:i}; }).filter(function(o){
+      return o.b[0].toLowerCase().indexOf(q) >= 0 || String(o.b[1]).indexOf(raw) >= 0;
+    });
+    sents = SENT.map(function(x, i){ return {x:x, i:i}; }).filter(function(o){
+      return o.x[0].toLowerCase().indexOf(q) >= 0 || String(o.x[1]).indexOf(raw) >= 0;
+    });
+  } else {
+    words = BANK.map(function(b, i){ return {b:b, i:i}; });
+  }
+  const LIM = 60;
+  let html = "";
+  if(!words.length && !sents.length){
+    html = '<div class="shint">مفيش نتيجة. جرّب كلمة تانية.</div>';
+  }
+  words.slice(0, LIM).forEach(function(o){
+    html += '<div class="trrow"><div><b dir="ltr">' + esc(o.b[0]) + '</b><div class="trar">' + esc(o.b[1]) + '</div></div>' +
+      '<button class="trspk" onclick="sayBank(' + o.i + ')">🔊</button></div>';
+  });
+  if(words.length > LIM){
+    html += '<div class="shint">فيه ' + (words.length - LIM) + ' نتيجة كمان — اكتب حرف زيادة.</div>';
+  }
+  if(sents.length){
+    html += '<div class="sect" style="width:100%;max-width:470px">جمل</div>';
+    sents.slice(0, 20).forEach(function(o){
+      html += '<div class="trrow"><div><b dir="ltr" style="font-weight:600">' + esc(o.x[0]) + '</b><div class="trar">' + esc(o.x[1]) + '</div></div>' +
+        '<button class="trspk" onclick="saySent(' + o.i + ')">🔊</button></div>';
+    });
+  }
+  box.innerHTML = html;
+}
 
 function head(pos, score, sub, pct){
   $("pos").innerHTML = pos ? '<span dir="ltr">' + pos + '</span>' : "";
@@ -445,6 +587,8 @@ function showIntro(fromSettings){
     ["🔊", "نطق لكل حاجة", "الكلمة لوحدها والجملة لوحدها، والسرعة انت اللي تختارها"],
     ["🎧", "اختبر نطقك", "بتتكلم في الميكروفون والتطبيق يقولك نطقك صح ولا محتاج تمرين"],
     ["✍️", "مراجعة بجد", "مراجعة بالكتابة للكلمات، ومراجعة للجمل، عشان تثبّت اللي اتعلمته"],
+    ["🧠", "اختبار سريع", "١٠ أسئلة من الكلمات، وتشوف نتيجتك في الآخر"],
+    ["🔎", "قاموس كامل", "تكتب عربي أو إنجليزي وتلاقي المعنى، وتسمع النطق"],
     ["📈", "تشوف تقدمك", "المرحلة، وسلسلة الأيام اللي متواصل فيها، وكام كلمة عرفت"],
     ["📴", "شغال من غير نت", "وبيتثبت على الشاشة، يفتح زي أي تطبيق في أي وقت"]
   ];
@@ -545,11 +689,16 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
+  {v:"1.1.0", d:"28 ديسمبر 2026", items:[
+    "تاب «اختبار»: 10 أسئلة من الكلمات، وتشوف نتيجتك في الآخر",
+    "تاب «ترجمة»: القاموس كامل — تكتب عربي أو إنجليزي وتلاقي المعنى، وتسمع النطق",
+    "كل ده في تطبيق واحد من غير نت"
+  ]},
   {v:"1.0.0", d:"28 ديسمبر 2026", items:[
     "الإصدار الأول",
     "1166 كلمة و50 جملة من كلام الشغل والحياة، وصوت لكل كلمة وجملة",
