@@ -59,6 +59,9 @@ button:active{transform:scale(.97)}
 .bar{height:8px;background:#16161f}
 .bar i{box-shadow:0 0 14px rgba(109,92,255,.7)}
 </style>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#08080f">
+<link rel="apple-touch-icon" href="./icon-192.png">
 </head>
 <body>
 <header><span id="pos">—</span><span id="score">—</span></header>
@@ -371,5 +374,6 @@ function listen(){
 
 pick(); render();
 </script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js");});}</script>
 </body>
 </html>
