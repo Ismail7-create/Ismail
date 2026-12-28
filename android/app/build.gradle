@@ -11,8 +11,8 @@ android {
         minSdk 24
         targetSdk 34
         // Keep these in step with version.json in the repo root.
-        versionCode 17
-        versionName '1.6.0'
+        versionCode 18
+        versionName '1.7.0'
     }
 
     // Personal app key so that future APKs install as an update over the

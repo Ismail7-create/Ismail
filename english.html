@@ -33,6 +33,7 @@ audio{width:100%;max-width:470px;margin-top:12px;display:none}
 .bad{background:#2a0d14;border:1px solid #e11d48;color:#f7a1b6}
 .result b{direction:ltr;display:inline-block}
 .hint{font-size:12px;color:#5c6178;margin-top:16px;text-align:center;max-width:470px;line-height:1.8}
+.hintbtn{margin-top:8px;display:inline-block;background:#1b1b28;border:1px solid #2f2f44;color:#b9bed3;font-size:12px;padding:7px 14px;border-radius:999px;font-family:inherit}
 .fin{width:100%;max-width:470px;text-align:center;padding:26px;background:#111119;border:1px solid #23232f;border-radius:24px}
 .fin h2{margin:0 0 10px;color:#8b7cff}
 .tabs{width:100%;max-width:470px;display:flex;gap:8px;margin-bottom:14px}
@@ -68,6 +69,10 @@ button:active{transform:scale(.97)}
 @keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
 .splashtitle{margin-top:22px;font-size:26px;font-weight:800;color:#fff;letter-spacing:.3px}
 .splashsub{margin-top:8px;font-size:14px;color:#8b90a8}
+.splashwelcome{margin-bottom:14px;font-size:13px;font-weight:800;letter-spacing:5px;direction:ltr;
+  background:linear-gradient(90deg,#a596ff,#6d5cff);-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:#8f7dff;animation:fadein .9s ease both}
+@keyframes fadein{0%{opacity:0;transform:translateY(-6px)}100%{opacity:1;transform:none}}
 .splashtop{margin-bottom:26px;font-size:17px;color:#c9cde0;font-weight:700;letter-spacing:.2px}
 .splashmade{position:absolute;bottom:38px;text-align:center;font-size:13px;color:#6b7190;line-height:1.9;direction:ltr}
 .splashmade b{color:#c9cde0;font-size:15px}
@@ -204,7 +209,7 @@ button:active{transform:scale(.97)}
 <div id="spd" class="spdbox"><button id="spd1" onclick="setRate(1)"><span dir="ltr">×1</span></button><button id="spd075" onclick="setRate(0.75)"><span dir="ltr">×0.75</span></button><button id="spd05" onclick="setRate(0.5)"><span dir="ltr">×0.5</span></button></div>
 <div id="quick" class="quick"><div class="qtitle" id="qtitle"></div><input id="qrange" class="rng" type="range" min="0" max="100" oninput="quickSet(this.value)"><div class="qhint" id="qhint"></div></div>
 <div id="upbar" class="upbar"></div>
-<div id="splash" class="splash" onclick="hideSplash()"><div class="splashtop">تعلّم الإنجليزية بسهولة</div><div class="splashicon">E</div><div class="splashtitle">English Daily</div><div class="splashsub">كلمات وجمل ومراجعة، كل يوم</div><div class="splashmade">Made by<br><b>Eng. Ismail Ahmed</b></div></div>
+<div id="splash" class="splash" onclick="hideSplash()"><div class="splashwelcome">Welcome</div><div class="splashtop">تعلّم الإنجليزية بسهولة</div><div class="splashicon">E</div><div class="splashtitle">English Daily</div><div class="splashsub">كلمات وجمل ومراجعة، كل يوم</div><div class="splashmade">Made by<br><b>Eng. Ismail Ahmed</b></div></div>
 <header><span id="pos">—</span><span id="score">—</span><span class="hgroup"><button class="hbtn" onclick="toggleQuick(event,'vol')">🔊</button><button class="hbtn" onclick="toggleQuick(event,'bri')">☀️</button><button class="gear" onclick="openSettings()">⚙</button></span></header>
 <div class="sub" id="sub">—</div>
 <div class="bar"><i id="fill"></i></div>
@@ -247,6 +252,12 @@ function bridge(){
   }catch(e){ return null; }
 }
 function inApp(){ return !!bridge(); }
+/* What the phone says is installed - the truth about the running APK. */
+function installedVer(){
+  const br = bridge();
+  if(br && typeof br.installedVersion === "function"){ try{ return String(br.installedVersion() || ""); }catch(e){} }
+  return "";
+}
 function canSpeak(){ return inApp() || !!window.speechSynthesis; }
 function stopSpeakAll(){
   const br = bridge();
@@ -262,6 +273,8 @@ const RELEASES_PAGE = "https://github.com/Ismail7-create/Ismail/releases/latest"
 function openUpdatePage(){
   // Inside the app this leaves the WebView and opens the download page in the
   // phone's browser (MainActivity sends every outside link there).
+  const br = bridge();
+  if(br && typeof br.openUrl === "function"){ try{ br.openUrl(RELEASES_PAGE); return; }catch(e){} }
   location.href = RELEASES_PAGE;
 }
 
@@ -869,7 +882,7 @@ function showIntro(fromSettings){
     html += '<div class="if"><span class="ifi">' + r[0] + '</span><div class="ift"><b>' + r[1] + '</b><span>' + r[2] + '</span></div></div>';
   });
   html += '</div>' +
-    '<div class="introver">الإصدار ' + VERSION + '</div>' +
+    '<div class="introver">الإصدار ' + VERSION + ' · build ' + BUILD + '</div>' +
     '<button class="pri introbtn" onclick="closeIntro()">' + (fromSettings ? "تمام" : "يلا نبدأ") + '</button>' +
     '<div class="introend">تجربة سعيدة<b>م/ إسماعيل أحمد</b></div>' +
     '</div>';
@@ -969,12 +982,19 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.6.0";
-const BUILD = 17;
+const VERSION = "1.7.0";
+const BUILD = 18;
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
+  {v:"1.7.0", b:18, d:"28 ديسمبر 2026", items:[
+    "أي لينك بره التطبيق (واتساب، جيتهب، أي موقع) بيفتح في المتصفح أو تطبيق واتساب، وده شغال كمان من جوه «سياسة الخصوصية» و«مصادر البيانات والترخيص»",
+    "المايك اتصلح: التطبيق بيقرا الصلاحية كل مرة من جديد، ولو مرفوضة بيطلبها وبيكمّل لوحده أول ما توافق",
+    "لو الصلاحية ممنوحة وخدمة الكلام مش متاحة، بتظهر رسالة مختلفة توضح المشكلة الحقيقية، وفيها زرار «افتح إعدادات التطبيق»",
+    "«سجّل» بيرجع يسجّل صوتك ويسمّعك",
+    "رقم الإصدار بقى بيتقرا من مكان واحد بس، وبيظهر معاه رقم البناء، ومفيش صفحة قديمة متخزنة بتظهر رقم قديم"
+  ]},
   {v:"1.6.0", b:17, d:"28 ديسمبر 2026", items:[
     "التحديث بقى من جوه التطبيق: زرار «تحديث» بينزّل النسخة الجديدة ويوريك النسبة، وبعدها بيفتح شاشة التثبيت على طول",
     "أول ما تفتح التطبيق بالنت بيتأكد من النسخة لوحده، ولو فيه جديد بيوصلك إشعار على شاشة الفون + بوباب جوه التطبيق",
@@ -1124,7 +1144,8 @@ function openSettings(){
       '<button type="button" class="aboutlink" onclick="openLegal(\'license\')">مصادر البيانات والترخيص</button>' +
       '<div class="cright">© ٢٠٢٦ إسماعيل أحمد — كل الحقوق محفوظة</div></div>' +
 
-    '<div class="verline">الإصدار ' + VERSION + '</div>' +
+    '<div class="verline">الإصدار ' + VERSION + ' · build ' + BUILD + '</div>' +
+    (installedVer() ? '<div class="verline" style="font-size:10.5px">المثبّت على الفون: ' + esc2(installedVer()) + '</div>' : '') +
     '<div class="endrow"><div class="srow"><button class="danger" onclick="wipeAll()">صفّر التقدم</button></div>' +
     '<div class="srow"><button class="ghost" onclick="exitApp()">خروج</button></div></div>' +
     '</div>';
@@ -1242,15 +1263,11 @@ function listen(){
       return;
     }
     if(!today[idx]){ return; }
-    listening = true;
-    if($("lisBtn")) $("lisBtn").textContent = "⏹ بسمعك...";
-    if($("hint")) $("hint").textContent = "اتكلم بالإنجليزي...";
+    // Android answers with __speechAsk (it is asking for the microphone),
+    // __speechStart (it really started listening) or __speechError.
+    if($("hint")) $("hint").textContent = "ثانية واحدة...";
     try{ br.startListening(); }
-    catch(e){
-      listening = false;
-      if($("lisBtn")) $("lisBtn").textContent = "🎧 اختبر نطقي";
-      if($("hint")) $("hint").textContent = "مش قادر أفتح المايك. جرّب تاني.";
-    }
+    catch(e){ speechError("service"); }
     return;
   }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1309,24 +1326,33 @@ function speechDone(alts){
   }
 }
 
+function openAppSettings(){
+  const br = bridge();
+  if(br && typeof br.openAppSettings === "function"){ try{ br.openAppSettings(); return; }catch(e){} }
+  toast("افتح إعدادات الفون ← التطبيقات ← English Daily");
+}
+function appSettingsBtn(){
+  return inApp() ? ' <button type="button" class="hintbtn" onclick="openAppSettings()">افتح إعدادات التطبيق</button>' : '';
+}
 function speechError(code){
   const h = $("hint"); if(!h) return;
   if(code === "denied" || code === "not-allowed" || code === "insufficient-permissions"){
-    h.textContent = "المايك مرفوض. من إعدادات الفون: التطبيقات ← English Daily ← الأذونات ← الميكروفون ← اسمح، وبعدين جرّب تاني.";
+    h.innerHTML = "المايك مقفول للتطبيق ده. دوّس الزرار اللي تحت، وبعدين الأذونات ← الميكروفون ← اسمح، وارجع جرّب تاني." + appSettingsBtn();
+  } else if(code === "service" || code === "unavailable"){
+    h.innerHTML = "المايك شغال، بس خدمة الكلام (اللي بتحوّل صوتك لكلام) مش متاحة على الفون ده. اتأكد إن تطبيق Google متحدّث، أو استخدم «سجّل» تسمع نطقك بنفسك." + appSettingsBtn();
   } else if(code === "no-speech" || code === "speech-timeout"){
     h.textContent = "مسمعتش حاجة. جرّب تاني واتكلم أوضح.";
   } else if(code === "network" || code === "network-timeout" || code === "server"){
-    h.textContent = "الاستماع محتاج نت. جرّب وانت متصل بالنت.";
-  } else if(code === "unavailable"){
-    h.textContent = "الاستماع مش متاح على الفون ده.";
+    h.innerHTML = "التعرّف على الكلام محتاج نت. جرّب وانت متصل بالنت.";
   } else if(code === "busy"){
     h.textContent = "المايك مشغول. اقفل أي تطبيق تاني بيستخدمه وجرّب.";
   } else {
-    h.textContent = "حصلت مشكلة في الاستماع. جرّب تاني.";
+    h.textContent = "حصلت مشكلة في الاستماع. جرّب تاني بعد شوية.";
   }
 }
 
 /* The app calls these three when Android's recogniser answers. */
+window.__speechAsk = function(){ if($("hint")) $("hint").textContent = "دوس «اسمح» في الرسالة اللي ظهرت عشان نستخدم المايك، وبعدها التشغيل هيكمّل لوحده."; };
 window.__speechResult = function(alts){ if(typeof alts === "string") alts = [alts]; speechDone(alts); };
 window.__speechStart = function(){ listening = true; if($("lisBtn")) $("lisBtn").textContent = "⏹ بسمعك..."; };
 window.__speechError = function(code){ listening = false; if($("lisBtn")) $("lisBtn").textContent = "🎧 اختبر نطقي"; speechError(code); };
@@ -1413,7 +1439,7 @@ setTimeout(checkWhatsNew, 3000);
 </script>
 <div class="foot"><span>م/ إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
 <div id="sheet" class="sheet"></div>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=34",{updateViaCache:"none"});});}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=37",{updateViaCache:"none"});});}</script>
 <script>
 /* ---------- update popup, permissions, notifications ---------- */
 const META_CACHE = "eng-meta-v1";
@@ -1682,6 +1708,21 @@ function restoreBackup(){
     setTimeout(function(){ location.reload(); }, 700);
   }catch(e){ toast("مش قادر أرجّع"); }
 }
+
+/* Any outside link (wa.me, GitHub, any http/https) opens in the phone, not in
+   the WebView: the page hands it to Android and Android starts the browser or
+   WhatsApp. The privacy and licence pages do the same inside their frame. */
+document.addEventListener("click", function(e){
+  var a = (e.target && e.target.closest) ? e.target.closest("a[href]") : null;
+  if(!a) return;
+  var href = a.getAttribute("href") || "";
+  if(!/^https?:\/\//i.test(href)) return;
+  var br = bridge();
+  if(br && typeof br.openUrl === "function"){
+    e.preventDefault();
+    try{ br.openUrl(href); }catch(err){ location.href = href; }
+  }
+}, true);
 
 setTimeout(maybeAskPerms, 5200);
 setTimeout(maybeAskNotifApp, 3400);

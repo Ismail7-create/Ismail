@@ -72,5 +72,22 @@
     <p>Ismail Ahmed — <a href="https://wa.me/201026458542">WhatsApp</a></p>
   </div>
 </div>
+<script>
+/* Any outside link opens in the phone's browser or WhatsApp, never inside this
+   page's frame: wa.me refuses to be framed, and a frame cannot start a browser.
+   In the app the link is handed to Android; in a browser it behaves normally. */
+document.addEventListener("click", function(e){
+  var a = (e.target && e.target.closest) ? e.target.closest("a[href]") : null;
+  if(!a) return;
+  var href = a.getAttribute("href") || "";
+  if(!/^https?:\/\//i.test(href)) return;
+  var b = null;
+  try{ b = window.AndroidBridge || (window.top && window.top.AndroidBridge); }catch(err){ b = null; }
+  if(b && typeof b.openUrl === "function"){
+    e.preventDefault();
+    try{ b.openUrl(href); }catch(err){}
+  }
+}, true);
+</script>
 </body>
 </html>

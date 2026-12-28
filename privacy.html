@@ -24,7 +24,7 @@
 <body>
 <div class="wrap">
   <h1>سياسة الخصوصية</h1>
-  <p class="sub">تطبيق English Daily · آخر تحديث: ٢٨ ديسمبر ٢٠٢٦ · الإصدار ١.٦.٠</p>
+  <p class="sub">تطبيق English Daily · آخر تحديث: ٢٨ ديسمبر ٢٠٢٦ · الإصدار ١.٧.٠</p>
 
   <div class="box">
     <p style="margin:0">الخلاصة: التطبيق ده معمول لك انت وحدك. مفيش حساب بتعمله، مفيش إعلانات، مفيش أدوات تحليلات، ومفيش أي حاجة عنك بتتبعت لحد. كل اللي بتعمله في التطبيق بيتخزن على فونك.</p>
@@ -76,7 +76,7 @@
 
   <div class="en">
     <h1 style="font-size:20px">Privacy policy</h1>
-    <p class="sub" style="text-align:left">English Daily app · Last updated: 28 December 2026 · Version 1.6.0</p>
+    <p class="sub" style="text-align:left">English Daily app · Last updated: 28 December 2026 · Version 1.7.0</p>
 
     <p><b>In one line:</b> this is a personal English-learning app. No account, no ads, no analytics, no tracking, and nothing about you is sent to us. Everything you do is stored on your phone.</p>
 
@@ -109,5 +109,22 @@
     <p style="margin-top:22px">To go back to the app, use the phone's back button.</p>
   </div>
 </div>
+<script>
+/* Any outside link opens in the phone's browser or WhatsApp, never inside this
+   page's frame: wa.me refuses to be framed, and a frame cannot start a browser.
+   In the app the link is handed to Android; in a browser it behaves normally. */
+document.addEventListener("click", function(e){
+  var a = (e.target && e.target.closest) ? e.target.closest("a[href]") : null;
+  if(!a) return;
+  var href = a.getAttribute("href") || "";
+  if(!/^https?:\/\//i.test(href)) return;
+  var b = null;
+  try{ b = window.AndroidBridge || (window.top && window.top.AndroidBridge); }catch(err){ b = null; }
+  if(b && typeof b.openUrl === "function"){
+    e.preventDefault();
+    try{ b.openUrl(href); }catch(err){}
+  }
+}, true);
+</script>
 </body>
 </html>

@@ -27,6 +27,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
@@ -39,7 +40,9 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * English Daily as a real Android app.
@@ -100,6 +103,8 @@ public class MainActivity extends Activity {
     /** Android's own speech recogniser (the microphone for "اختبر نطقي"). */
     private SpeechRecognizer recognizer;
     private boolean recognitionWanted = false;
+    /** One quiet retry when the speech service answers "client" or "busy". */
+    private boolean recognitionRetried = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -137,18 +142,46 @@ public class MainActivity extends Activity {
         // The page plays the recorded voice back (and TTS needs to start from a
         // JS call), so the WebView must not demand a tap on the media element.
         s.setMediaPlaybackRequiresUserGesture(false);
+        // The page ships inside the APK: a copy cached by an older build must
+        // never be served instead of this version's page (that is how an old
+        // version number can show up after an update).
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        // target="_blank" links have to reach onCreateWindow, which sends them
+        // out to the phone's browser.
+        s.setSupportMultipleWindows(true);
 
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return loader.shouldInterceptRequest(request.getUrl());
+                WebResourceResponse response = loader.shouldInterceptRequest(request.getUrl());
+                if (response != null) {
+                    Map<String, String> headers = new HashMap<>();
+                    headers.put("Cache-Control", "no-store, no-cache, must-revalidate");
+                    headers.put("Pragma", "no-cache");
+                    response.setResponseHeaders(headers);
+                }
+                return response;
             }
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if (uri != null && HOST.equals(uri.getHost())) {
+                    return false;
+                }
+                // Outside links (wa.me, GitHub, any http/https or app scheme)
+                // never load inside the WebView - not in the page and not in
+                // the privacy / licence frames either.
+                openOutside(uri);
+                return true;
+            }
+
+            @SuppressWarnings("deprecation")
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                Uri uri = (url == null) ? null : Uri.parse(url);
                 if (uri != null && HOST.equals(uri.getHost())) {
                     return false;
                 }
@@ -172,10 +205,54 @@ public class MainActivity extends Activity {
                         if (wantsAudio && hasMicPermission()) {
                             request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
                         } else {
+                            // The page wanted the microphone but Android has not
+                            // allowed it yet: ask him now, and the page carries
+                            // on through __micReady once it is granted.
+                            if (wantsAudio) {
+                                askMic(REQ_MIC_WEB);
+                            }
                             request.deny();
                         }
                     }
                 });
+            }
+
+            /**
+             * target="_blank" / window.open() from the page or from the privacy
+             * and licence frames: that is an outside link, so it goes to the
+             * phone's browser (or WhatsApp) instead of a blank WebView window.
+             */
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture,
+                                          android.os.Message resultMsg) {
+                WebView.HitTestResult hit = view.getHitTestResult();
+                String url = (hit == null) ? null : hit.getExtra();
+                if (url != null && !url.isEmpty()) {
+                    openOutside(Uri.parse(url));
+                    return false;
+                }
+                final WebView probe = new WebView(MainActivity.this);
+                probe.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                        openOutside(req.getUrl());
+                        return true;
+                    }
+                });
+                Object transport = (resultMsg == null) ? null : resultMsg.obj;
+                if (!(transport instanceof WebView.WebViewTransport)) {
+                    probe.destroy();
+                    return false;
+                }
+                ((WebView.WebViewTransport) transport).setWebView(probe);
+                resultMsg.sendToTarget();
+                probe.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        probe.destroy();
+                    }
+                }, 4000);
+                return true;
             }
         });
 
@@ -247,52 +324,82 @@ public class MainActivity extends Activity {
     /* Microphone                                                          */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * The microphone state is read from Android every single time. A value kept
+     * from an earlier tap (or from the page) is never trusted: he can grant or
+     * take the permission away in the phone's settings between two taps.
+     */
     private boolean hasMicPermission() {
-        return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
     }
 
     private void askMic(int requestCode) {
         if (hasMicPermission()) {
             if (requestCode == REQ_MIC_SPEECH) {
-                beginRecognition();
+                startRecognition();
             } else {
                 js("window.__micReady && window.__micReady()");
             }
             return;
         }
+        js("window.__speechAsk && window.__speechAsk()");
         requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, requestCode);
     }
 
+    /** "اختبر نطقي": permission first, then the phone's speech service. */
     private void startRecognition() {
         recognitionWanted = true;
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            js("window.__speechError && window.__speechError('unavailable')");
+        if (!hasMicPermission()) {
+            // Not allowed yet: ask, and carry on by itself when he says yes.
+            askMic(REQ_MIC_SPEECH);
             return;
         }
-        if (!hasMicPermission()) {
-            askMic(REQ_MIC_SPEECH);
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            // The microphone is fine; the phone has no speech service at all.
+            recognitionWanted = false;
+            js("window.__speechError && window.__speechError('service')");
             return;
         }
         beginRecognition();
     }
 
     private void beginRecognition() {
-        if (recognizer == null) {
-            recognizer = SpeechRecognizer.createSpeechRecognizer(this);
-            recognizer.setRecognitionListener(new Listener());
+        if (!hasMicPermission()) {
+            askMic(REQ_MIC_SPEECH);
+            return;
         }
-        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US");
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-US");
-        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
-        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
-        intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
         try {
+            if (recognizer == null) {
+                recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+                recognizer.setRecognitionListener(new Listener());
+            }
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US");
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-US");
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+            intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
             recognizer.startListening(intent);
             js("window.__speechStart && window.__speechStart()");
         } catch (Exception e) {
-            js("window.__speechError && window.__speechError('client')");
+            resetRecognizer();
+            recognitionWanted = false;
+            js("window.__speechError && window.__speechError('service')");
+        }
+    }
+
+    /** Throws away the recogniser so the next attempt starts from zero. */
+    private void resetRecognizer() {
+        if (recognizer != null) {
+            try {
+                recognizer.cancel();
+                recognizer.destroy();
+            } catch (Exception ignored) {
+                // already gone
+            }
+            recognizer = null;
         }
     }
 
@@ -338,10 +445,12 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static String errorKey(int code) {
+    private String errorKey(int code) {
         switch (code) {
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
-                return "denied";
+                // Read the permission fresh: if it is granted, the phone's
+                // speech service is the problem, not a refusal from him.
+                return hasMicPermission() ? "service" : "denied";
             case SpeechRecognizer.ERROR_NETWORK:
             case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
             case SpeechRecognizer.ERROR_SERVER:
@@ -350,13 +459,11 @@ public class MainActivity extends Activity {
             case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
                 return "no-speech";
             case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:
-                return "busy";
             case SpeechRecognizer.ERROR_AUDIO:
-                return "audio";
-            case SpeechRecognizer.ERROR_CLIENT:
-                return "client";
+                return "busy";
             default:
-                return "unknown";
+                // ERROR_CLIENT and anything else: the speech service itself.
+                return "service";
         }
     }
 
@@ -384,13 +491,37 @@ public class MainActivity extends Activity {
 
         @Override
         public void onError(int error) {
+            // ERROR_CLIENT / ERROR_RECOGNIZER_BUSY usually mean the service is
+            // still finishing the previous attempt: give it one more try
+            // before bothering him with a message.
+            if ((error == SpeechRecognizer.ERROR_CLIENT
+                    || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY)
+                    && !recognitionRetried) {
+                recognitionRetried = true;
+                resetRecognizer();
+                web.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        beginRecognition();
+                    }
+                }, 400);
+                return;
+            }
+            recognitionRetried = false;
             recognitionWanted = false;
-            js("window.__speechError && window.__speechError('" + errorKey(error) + "')");
+            String key = errorKey(error);
+            js("window.__speechError && window.__speechError('" + key + "')");
+            if ("denied".equals(key)) {
+                // Not allowed after all: ask for it, and the next attempt
+                // carries on by itself.
+                askMic(REQ_MIC_SPEECH);
+            }
         }
 
         @Override
         public void onResults(Bundle results) {
             recognitionWanted = false;
+            recognitionRetried = false;
             ArrayList<String> list = (results == null)
                     ? null
                     : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
@@ -417,15 +548,19 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-        if (requestCode == REQ_MIC_SPEECH) {
-            if (granted) {
-                beginRecognition();
-            } else {
-                recognitionWanted = false;
-                js("window.__speechError && window.__speechError('denied')");
-            }
-        } else if (requestCode == REQ_MIC_WEB) {
-            if (granted) {
+        if (requestCode == REQ_MIC_SPEECH || requestCode == REQ_MIC_WEB) {
+            // Ask Android again instead of trusting the result array: an
+            // interrupted dialog hands back an empty list, which is not a "no".
+            boolean allowed = hasMicPermission();
+            if (requestCode == REQ_MIC_SPEECH) {
+                if (allowed) {
+                    startRecognition();
+                } else {
+                    recognitionWanted = false;
+                    js("window.__speechError && window.__speechError('"
+                            + (grantResults.length > 0 ? "denied" : "service") + "')");
+                }
+            } else if (allowed) {
                 js("window.__micReady && window.__micReady()");
             } else {
                 js("window.__micDenied && window.__micDenied()");
@@ -576,6 +711,63 @@ public class MainActivity extends Activity {
                     openUnknownSources();
                 }
             });
+        }
+
+        /** Any outside link from the page or from a frame inside it. */
+        @JavascriptInterface
+        public void openUrl(final String url) {
+            if (url == null) {
+                return;
+            }
+            final String address = url.trim();
+            String lower = address.toLowerCase(Locale.US);
+            boolean known = lower.startsWith("http://") || lower.startsWith("https://")
+                    || lower.startsWith("whatsapp:") || lower.startsWith("mailto:")
+                    || lower.startsWith("tel:");
+            if (!known || address.isEmpty()) {
+                return;
+            }
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    openOutside(Uri.parse(address));
+                }
+            });
+        }
+
+        /** The phone's own screen for this app: permissions, notifications, install. */
+        @JavascriptInterface
+        public void openAppSettings() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    openAppDetails();
+                }
+            });
+        }
+
+        /** The microphone as Android sees it right now. */
+        @JavascriptInterface
+        public boolean hasMic() {
+            return hasMicPermission();
+        }
+
+        /** Whether this phone has a speech recogniser at all. */
+        @JavascriptInterface
+        public boolean speechAvailable() {
+            return SpeechRecognizer.isRecognitionAvailable(MainActivity.this);
+        }
+
+        /** The version that is really installed, e.g. "1.7.0 (18)". */
+        @JavascriptInterface
+        public String installedVersion() {
+            try {
+                android.content.pm.PackageInfo info =
+                        getPackageManager().getPackageInfo(getPackageName(), 0);
+                return info.versionName + " (" + info.versionCode + ")";
+            } catch (Exception e) {
+                return "";
+            }
         }
 
         /** "idle" / "downloading" / "ready" / "failed" plus the percentage. */
@@ -860,15 +1052,34 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** The phone's "App info" screen for English Daily (permissions live there). */
+    private void openAppDetails() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(Uri.parse("package:" + getPackageName()));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception ignored) {
+            // no settings screen to open
+        }
+    }
+
     /** Links to the outside world (wa.me, GitHub) open in the phone's browser. */
     private void openOutside(Uri uri) {
         if (uri == null) {
             return;
         }
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, uri));
-        } catch (Exception ignored) {
-            // no browser installed - nothing sensible to do
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception first) {
+            // No app for that scheme: if it was a web address, say so instead
+            // of failing silently.
+            String scheme = (uri.getScheme() == null) ? "" : uri.getScheme().toLowerCase(Locale.US);
+            if ("http".equals(scheme) || "https".equals(scheme)) {
+                js("window.__openFailed && window.__openFailed()");
+            }
         }
     }
 
