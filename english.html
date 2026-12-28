@@ -58,13 +58,46 @@ button:active{transform:scale(.97)}
 .tabs button.on{background:linear-gradient(135deg,#7c6bff,#5b46ff);border-color:transparent;color:#fff}
 .bar{height:8px;background:#16161f}
 .bar i{box-shadow:0 0 14px rgba(109,92,255,.7)}
+.gear{flex:0 0 auto;width:34px;height:34px;padding:0;border-radius:50%;background:#14141f;border:1px solid #2a2a3d;font-size:16px;line-height:1;display:flex;align-items:center;justify-content:center;color:#c9cde0}
+.splash{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(900px 500px at 50% 30%,#1b1436 0%,#08080f 60%);transition:opacity .55s ease}
+.splash.hide{opacity:0;pointer-events:none}
+.splashicon{width:132px;height:132px;border-radius:34px;background:linear-gradient(135deg,#7c6bff,#4c1fd4);display:flex;align-items:center;justify-content:center;font-size:74px;font-weight:800;color:#fff;box-shadow:0 18px 50px rgba(109,92,255,.5);animation:pop .8s cubic-bezier(.2,.9,.3,1.4) both}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+.splashtitle{margin-top:22px;font-size:26px;font-weight:800;color:#fff;letter-spacing:.3px}
+.splashsub{margin-top:8px;font-size:14px;color:#8b90a8}
+.splashmade{position:absolute;bottom:38px;text-align:center;font-size:13px;color:#6b7190;line-height:1.9}
+.splashmade b{color:#c9cde0;font-size:15px}
+.foot{width:100%;max-width:470px;margin-top:26px;text-align:center;font-size:12px;color:#4d5271;display:flex;align-items:center;justify-content:center;gap:14px}
+.foot button{flex:0 0 auto;background:none;border:none;color:#5c6178;font-size:12px;padding:4px 8px}
+.sheet{position:fixed;inset:0;z-index:110;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);opacity:0;transition:opacity .2s}
+.sheet.show{opacity:1}
+.sheetbox{width:100%;max-width:470px;max-height:88vh;overflow:auto;background:#0f0f18;border:1px solid #262636;border-radius:24px 24px 0 0;padding:18px 18px 30px;transform:translateY(14px);transition:transform .22s}
+.sheet.show .sheetbox{transform:translateY(0)}
+.sheettop{display:flex;justify-content:space-between;align-items:center;font-size:16px;color:#fff;margin-bottom:6px}
+.xbtn{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#1a1a26;border:1px solid #2a2a3d;color:#c9cde0;padding:0}
+.sect{margin-top:18px;font-size:12px;color:#6b7190;letter-spacing:.5px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;font-size:14px;color:#dfe2ee}
+.srow button{flex:0 0 auto;padding:10px 14px;font-size:13px}
+.ghost{background:#14141f;border:1px solid #2a2a3d;color:#c9cde0}
+.danger{background:#2a0d14;border:1px solid #e11d48;color:#f7a1b6}
+.rng{flex:1;max-width:180px;accent-color:#7c6bff}
+.seg{display:flex;gap:6px}
+.seg button{flex:0 0 auto;padding:8px 14px;font-size:13px;background:#14141f;border:1px solid #2a2a3d;color:#9aa0bd}
+.seg button.on{background:linear-gradient(135deg,#7c6bff,#5b46ff);border-color:transparent;color:#fff}
+.shint{font-size:11px;color:#5c6178;margin-top:8px}
+.about{margin-top:10px;background:#111119;border:1px solid #23232f;border-radius:18px;padding:16px;text-align:center}
+.aboutname{font-size:18px;font-weight:800;color:#fff}
+.abouttxt{font-size:13px;color:#8b90a8;line-height:1.9;margin-top:8px}
+.wabtn{display:inline-block;margin-top:14px;padding:12px 18px;border-radius:14px;background:#16a34a;color:#fff;text-decoration:none;font-size:14px;font-weight:700}
+.ver{font-size:11px;color:#4d5271;margin-top:12px}
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#08080f">
 <link rel="apple-touch-icon" href="./icon-192.png">
 </head>
 <body>
-<header><span id="pos">—</span><span id="score">—</span></header>
+<div id="splash" class="splash" onclick="hideSplash()"><div class="splashicon">E</div><div class="splashtitle">English Daily</div><div class="splashsub">كلمات وجمل ومراجعة، كل يوم</div><div class="splashmade">صنع بواسطة<br><b>إسماعيل أحمد</b></div></div>
+<header><span id="pos">—</span><span id="score">—</span><button class="gear" onclick="openSettings()">⚙</button></header>
 <div class="sub" id="sub">—</div>
 <div class="bar"><i id="fill"></i></div>
 <div class="tabs"><button id="tabW" class="on" onclick="setMode('w')">كلمات</button><button id="tabS" onclick="setMode('s')">جمل</button><button id="tabR" onclick="setMode('r')">مراجعة</button></div>
@@ -82,9 +115,13 @@ const SKEY = "eng_sent_v3";
 const CKEY = "eng_custom_v4";
 const RKEY = "eng_rev_v4";
 const DKEY = "eng_days_v4";
-const PER_DAY = 12;
+const SETKEY = "eng_set_v6";
 const SENT_PER = 5;
 const REV_PER = 10;
+const DEF = { vol: 1, gender: "f", perDay: 12, size: 32 };
+let S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(SETKEY) || "{}"));
+function saveS(){ localStorage.setItem(SETKEY, JSON.stringify(S)); }
+function perDay(){ return S.perDay || 12; }
 
 let mode = "w";
 let known = new Set(JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLDKEY) || "[]"));
@@ -114,9 +151,9 @@ function touchDay(){
   if(days.indexOf(k) < 0){ days.push(k); localStorage.setItem(DKEY, JSON.stringify(days)); }
 }
 
-function stageNo(){ return Math.floor(known.size / PER_DAY) + 1; }
+function stageNo(){ return Math.floor(known.size / perDay()) + 1; }
 function unknownWords(){ return BANK.filter(c => !known.has(c[0].toLowerCase())); }
-function pick(){ today = unknownWords().slice(0, PER_DAY); idx = 0; }
+function pick(){ today = unknownWords().slice(0, perDay()); idx = 0; }
 function moreWords(){ pick(); render(); }
 function pickSent(){ today = SENT.slice(sentDone, sentDone + SENT_PER); idx = 0; }
 function pickRev(){
@@ -143,6 +180,7 @@ function head(pos, score, sub, pct){
   $("sub").textContent = sub || "";
   $("fill").style.width = (pct || 0) + "%";
 }
+function setSize(px){ const w = document.querySelector(".word"); if(w) w.style.fontSize = px + "px"; }
 
 function renderWord(){
   $("result").style.display = "none";
@@ -150,7 +188,7 @@ function renderWord(){
     const left = BANK.length - known.size;
     head("", "", "", 100);
     if(left > 0){
-      $("wrap").innerHTML = '<div class="fin"><div class="finico">✅</div><h2>خلصت مرحلة ' + Math.max(1, stageNo() - 1) + '</h2><p>عرفت ' + known.size + ' من ' + BANK.length + ' كلمة — باقي ' + left + '.</p><button class="pri" onclick="moreWords()">كمّل ' + PER_DAY + ' كلمة كمان</button></div>';
+      $("wrap").innerHTML = '<div class="fin"><div class="finico">✅</div><h2>خلصت مرحلة ' + Math.max(1, stageNo() - 1) + '</h2><p>عرفت ' + known.size + ' من ' + BANK.length + ' كلمة — باقي ' + left + '.</p><button class="pri" onclick="moreWords()">كمّل ' + perDay() + ' كلمة كمان</button></div>';
     } else {
       $("wrap").innerHTML = '<div class="fin"><div class="finico">🎉</div><h2>خلّصت كل الكلمات</h2><p>عرفت ' + BANK.length + ' كلمة كاملة. روح لتاب «مراجعة» تثبّتهم.</p><button class="pri" onclick="setMode(\'r\')">ابدأ المراجعة</button></div>';
     }
@@ -160,7 +198,7 @@ function renderWord(){
   const c = today[idx];
   const pic = c[2] ? '<div class="picwrap"><div class="pic">' + c[2] + '</div></div>' : '';
   const ex  = c[3] ? '<div class="ex">' + esc(c[3]) + '</div>' : '';
-  $("wrap").innerHTML = '<div class="card">' + pic + '<div class="word">' + esc(c[0]) + '</div><div class="meaning">' + c[1] + '</div>' + ex + '</div>' +
+  $("wrap").innerHTML = '<div class="card">' + pic + '<div class="word" style="font-size:' + (S.size || 32) + 'px">' + esc(c[0]) + '</div><div class="meaning">' + c[1] + '</div>' + ex + '</div>' +
    '<div class="row"><button onclick="speak(false)">🔊 اسمع</button><button onclick="speak(true)">🐢 بطيء</button></div>' +
    '<div class="row"><button class="listen" id="lisBtn" onclick="listen()">🎧 اختبر نطقي</button><button class="rec" id="recBtn" onclick="toggleRec()">🎙 سجّل</button></div>' +
    '<div class="row"><button onclick="mark()">✅ عرفتها</button><button class="pri" onclick="next()">التالي ←</button></div>';
@@ -245,17 +283,30 @@ function nextSent(){
   render();
 }
 
+function enVoices(){
+  try{ return (speechSynthesis.getVoices() || []).filter(v => v.lang && v.lang.toLowerCase().indexOf("en") === 0); }catch(e){ return []; }
+}
 function bestVoice(){
-  const vs = speechSynthesis.getVoices();
-  let v = vs.find(x => x.lang === "en-US" && /Google|Samsung|Microsoft|Natural/i.test(x.name));
-  if(!v) v = vs.find(x => x.lang && x.lang.toLowerCase().startsWith("en"));
-  return v || null;
+  const vs = enVoices();
+  if(!vs.length) return null;
+  const male = /male|man|david|george|daniel|alex|fred|rishi|arthur|oliver/i;
+  const female = /female|woman|samantha|karen|zira|tessa|fiona|susan|victoria/i;
+  let pool = vs;
+  if(S.gender === "m"){
+    const m = vs.filter(v => male.test(v.name) && !/female/i.test(v.name));
+    if(m.length) pool = m;
+  } else {
+    const f = vs.filter(v => female.test(v.name));
+    if(f.length) pool = f;
+  }
+  return pool.find(v => /Google|Samsung|Microsoft|Natural/i.test(v.name)) || pool[0];
 }
 function say(text, slow){
-  const v = bestVoice();
+  if(!window.speechSynthesis) return;
   const a = new SpeechSynthesisUtterance(text);
-  a.lang = "en-US"; a.rate = slow ? 0.6 : 0.85; a.pitch = 1; a.volume = 1;
-  if(v) a.voice = v;
+  a.lang = "en-US"; a.rate = slow ? 0.6 : 0.85; a.pitch = 1;
+  a.volume = (typeof S.vol === "number") ? S.vol : 1;
+  const v = bestVoice(); if(v) a.voice = v;
   speechSynthesis.speak(a);
 }
 function speak(slow){
@@ -300,6 +351,75 @@ function saveAdd(){
   localStorage.setItem(CKEY, JSON.stringify(custom));
   if(!BANK.some(b => b[0].toLowerCase() === en.toLowerCase())) BANK.push(item);
   setMode("w");
+}
+
+/* ---------- settings ---------- */
+function openSettings(){
+  const sheet = $("sheet");
+  const vs = enVoices();
+  const voiceName = vs.length ? "المتاح: " + vs.length + " صوت إنجليزي" : "مفيش أصوات إنجليزية على الجهاز";
+  sheet.innerHTML = '<div class="sheetbox">' +
+    '<div class="sheettop"><b>الإعدادات</b><button class="xbtn" onclick="closeSettings()">✕</button></div>' +
+
+    '<div class="sect">الصوت</div>' +
+    '<div class="srow"><span>مستوى الصوت</span><input id="vol" class="rng" type="range" min="0" max="100" value="' + Math.round((S.vol === undefined ? 1 : S.vol) * 100) + '" oninput="setVol(this.value)"></div>' +
+    '<div class="srow"><span>نوع الصوت</span><div class="seg"><button id="gm" class="' + (S.gender === "m" ? "on" : "") + '" onclick="setGender(\'m\')">رجل</button><button id="gf" class="' + (S.gender === "f" ? "on" : "") + '" onclick="setGender(\'f\')">ست</button></div></div>' +
+    '<div class="shint">' + voiceName + '</div>' +
+    '<div class="srow"><button class="ghost" onclick="testVoice()">جرّب الصوت</button></div>' +
+
+    '<div class="sect">التعلم</div>' +
+    '<div class="srow"><span>كلمات في اليوم</span><div class="seg"><button class="' + (perDay() === 12 ? "on" : "") + '" onclick="setPerDay(12)">12</button><button class="' + (perDay() === 20 ? "on" : "") + '" onclick="setPerDay(20)">20</button><button class="' + (perDay() === 30 ? "on" : "") + '" onclick="setPerDay(30)">30</button></div></div>' +
+    '<div class="srow"><span>حجم الكلمة</span><input id="sz" class="rng" type="range" min="22" max="48" value="' + (S.size || 32) + '" oninput="setSizeLive(this.value)"></div>' +
+    '<div class="srow"><button class="ghost" onclick="shareApp()">شارك التطبيق</button></div>' +
+
+    '<div class="sect">حول</div>' +
+    '<div class="about"><div class="aboutname">إسماعيل أحمد</div>' +
+      '<div class="abouttxt">تطبيق تعلّم إنجليزي عربي الأول، مبني حوالين كلام الشغل والحياة اليومية. بيعمل أوفلاين بالكامل.</div>' +
+      '<a class="wabtn" href="https://wa.me/201026458542" target="_blank" rel="noopener">تواصل معايا على واتساب</a>' +
+      '<div class="ver">الإصدار 1.0</div></div>' +
+
+    '<div class="srow" style="margin-top:16px"><button class="danger" onclick="wipeAll()">صفّر التقدم</button></div>' +
+    '<div class="srow"><button class="ghost" onclick="exitApp()">خروج</button></div>' +
+    '</div>';
+  sheet.style.display = "flex";
+  requestAnimationFrame(function(){ sheet.classList.add("show"); });
+}
+function closeSettings(){
+  const sheet = $("sheet");
+  sheet.classList.remove("show");
+  setTimeout(function(){ sheet.style.display = "none"; }, 220);
+}
+function setVol(v){ S.vol = (+v) / 100; saveS(); say("Hello, this is your English app.", false); }
+function setGender(g){ S.gender = g; saveS(); if($("gm")) $("gm").className = (g === "m" ? "on" : ""); if($("gf")) $("gf").className = (g === "f" ? "on" : ""); testVoice(); }
+function testVoice(){ if(window.speechSynthesis){ speechSynthesis.cancel(); say("Practice makes perfect.", false); } }
+function setPerDay(n){ S.perDay = n; saveS(); if(mode === "w"){ pick(); render(); } openSettings(); }
+function setSizeLive(v){ S.size = +v; saveS(); setSize(+v); }
+function shareApp(){
+  const url = "https://ismail7-create.github.io/Ismail/english.html";
+  const text = "جرّب تطبيق English Daily لتعلّم الإنجليزي: " + url;
+  if(navigator.share){ navigator.share({ title: "English Daily", text: text, url: url }).catch(function(){}); }
+  else { try{ navigator.clipboard.writeText(url); }catch(e){} alert("اتنسخ اللينك: " + url); }
+}
+function wipeAll(){
+  if(!confirm("متأكد؟ هتمسح كل تقدمك في الكلمات والجمل والمراجعة.")) return;
+  known = new Set(); sentDone = 0;
+  localStorage.setItem(KEY, "[]"); localStorage.setItem(SKEY, "0");
+  closeSettings(); pick(); setMode("w");
+}
+function exitApp(){
+  closeSettings();
+  try{ window.close(); }catch(e){}
+  setTimeout(function(){
+    if(!document.hidden){ alert("المتصفح مش بيسمح للصفحة تقفل نفسها. اقفل التطبيق بزر الرجوع في الفون."); }
+  }, 350);
+}
+
+/* ---------- splash ---------- */
+function hideSplash(){
+  const sp = $("splash");
+  if(!sp) return;
+  sp.classList.add("hide");
+  setTimeout(function(){ sp.style.display = "none"; }, 600);
 }
 
 function norm(t){ return String(t).toLowerCase().replace(/[^a-z0-9' ]/g, " ").replace(/\s+/g, " ").trim(); }
@@ -373,7 +493,10 @@ function listen(){
 }
 
 pick(); render();
+setTimeout(hideSplash, 2400);
 </script>
+<div class="foot"><span>إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
+<div id="sheet" class="sheet"></div>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js");});}</script>
 </body>
 </html>
