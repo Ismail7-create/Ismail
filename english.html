@@ -72,13 +72,14 @@ button:active{transform:scale(.97)}
 .foot button{flex:0 0 auto;background:none;border:none;color:#5c6178;font-size:12px;padding:4px 8px}
 .sheet{position:fixed;inset:0;z-index:110;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);opacity:0;transition:opacity .2s}
 .sheet.show{opacity:1}
-.sheetbox{width:100%;max-width:470px;max-height:88vh;overflow:auto;background:#0f0f18;border:1px solid #262636;border-radius:24px 24px 0 0;padding:18px 18px 30px;transform:translateY(14px);transition:transform .22s}
+.sheetbox{width:100%;max-width:470px;max-height:88vh;overflow:auto;background:#0f0f18;border:1px solid #262636;border-radius:24px 24px 0 0;padding:16px 16px 26px;transform:translateY(14px);transition:transform .22s}
 .sheet.show .sheetbox{transform:translateY(0)}
 .sheettop{display:flex;justify-content:space-between;align-items:center;font-size:16px;color:#fff;margin-bottom:6px}
 .xbtn{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#1a1a26;border:1px solid #2a2a3d;color:#c9cde0;padding:0}
-.sect{margin-top:18px;font-size:12px;color:#6b7190;letter-spacing:.5px}
-.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;font-size:14px;color:#dfe2ee}
-.srow button{flex:0 0 auto;padding:10px 14px;font-size:13px}
+.sect{margin-top:16px;font-size:11.5px;color:#6b7190;letter-spacing:.5px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;font-size:13.5px;color:#dfe2ee}
+.srow button{flex:0 0 auto;padding:9px 13px;font-size:12.5px}
+.srow > button:only-child{width:100%;text-align:center}
 .ghost{background:#14141f;border:1px solid #2a2a3d;color:#c9cde0}
 .danger{background:#2a0d14;border:1px solid #e11d48;color:#f7a1b6}
 .rng{flex:1;max-width:180px;accent-color:#7c6bff}
@@ -94,11 +95,13 @@ button:active{transform:scale(.97)}
 .seg button{flex:0 0 auto;padding:8px 14px;font-size:13px;background:#14141f;border:1px solid #2a2a3d;color:#9aa0bd}
 .seg button.on{background:linear-gradient(135deg,#7c6bff,#5b46ff);border-color:transparent;color:#fff}
 .shint{font-size:11px;color:#5c6178;margin-top:8px}
-.about{margin-top:10px;background:#111119;border:1px solid #23232f;border-radius:18px;padding:16px;text-align:center}
-.aboutname{font-size:18px;font-weight:800;color:#fff}
-.abouttxt{font-size:13px;color:#8b90a8;line-height:1.9;margin-top:8px}
-.wabtn{display:inline-block;margin-top:14px;padding:12px 18px;border-radius:14px;background:#16a34a;color:#fff;text-decoration:none;font-size:14px;font-weight:700}
-.ver{font-size:11px;color:#4d5271;margin-top:12px}
+.about{margin-top:8px;background:#111119;border:1px solid #23232f;border-radius:16px;padding:14px 14px 12px;text-align:center}
+.aboutname{font-size:16px;font-weight:800;color:#fff}
+.abouttxt{font-size:12px;color:#8b90a8;line-height:1.8;margin-top:6px}
+.wabtn{display:inline-block;margin-top:10px;padding:10px 16px;border-radius:12px;background:#16a34a;color:#fff;text-decoration:none;font-size:13px;font-weight:700}
+.ver{font-size:11px;color:#4d5271;margin-top:10px}
+.verline{margin-top:18px;text-align:center;font-size:11px;color:#4d5271;letter-spacing:.4px}
+.endrow{margin-top:14px;padding-top:14px;border-top:1px solid #1c1c2a}
 .wnver{margin-top:20px;font-size:15px;font-weight:800;color:#fff}
 .wndate{font-size:11px;color:#6b7190;margin-top:4px}
 .wntag{display:inline-block;font-size:10px;background:linear-gradient(135deg,#7c6bff,#5b46ff);color:#fff;padding:3px 9px;border-radius:8px;margin-inline-start:8px;vertical-align:middle;font-weight:700}
@@ -532,14 +535,15 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.6.2";
+const VERSION = "1.6.3";
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
-  {v:"1.6.2", d:"28 ديسمبر 2026", items:[
-    "الجمل بقت 50 جملة بدل 40",
-    "رجّعت عدد الكلمات في اليوم 10 و 20 و 30 زي ما كانت"
+  {v:"1.6.3", d:"28 ديسمبر 2026", items:[
+    "شاشة الإعدادات اتنظمت من جديد: مسافات أهدى، وأقسام واضحة",
+    "رقم الإصدار بقى تحت خالص، قبل زرار «صفّر التقدم»",
+    "كارت «حول» بقى أصغر وأرتب"
   ]}
 ];
 function esc2(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -634,19 +638,19 @@ function openSettings(){
       ? '<div class="srow"><span>التطبيق متثبت على الشاشة ✓</span></div>'
       : '<div class="srow"><span>ثبّت التطبيق على الشاشة</span><button class="ghost" onclick="installApp()">ثبّت</button></div>') +
     '<div class="sect">التحديثات</div>' +
-    '<div class="srow"><span>الإصدار ' + VERSION + '</span><button class="ghost" onclick="checkUpdate(false)">تحقق من التحديثات</button></div>' +
+    '<div class="srow"><span>التحقق من التحديثات</span><button class="ghost" onclick="checkUpdate(false)">تحقق</button></div>' +
     '<div class="srow"><span>الجديد في النسخة</span><button class="ghost" onclick="showWhatsNew()">اعرض</button></div>' +
     '<div class="srow"><button class="ghost" onclick="suggestIdea()">اقترح فكرة أو ميزة</button></div>' +
     '<div class="sect">حول</div>' +
     '<div class="about"><div class="aboutname">م/ إسماعيل أحمد</div>' +
       '<div class="abouttxt">تطبيق تعلّم إنجليزي عربي الأول، مبني حوالين كلام الشغل والحياة اليومية. بيعمل أوفلاين بالكامل.</div>' +
       '<a class="wabtn" href="https://wa.me/201026458542" target="_blank" rel="noopener">تواصل معايا على واتساب</a>' +
-      '<div class="ver">الإصدار ' + VERSION + '</div>' +
       '<div class="endline">تجربة سعيدة</div>' +
       '<div class="endname">م/ إسماعيل أحمد</div></div>' +
 
-    '<div class="srow" style="margin-top:16px"><button class="danger" onclick="wipeAll()">صفّر التقدم</button></div>' +
-    '<div class="srow"><button class="ghost" onclick="exitApp()">خروج</button></div>' +
+    '<div class="verline">الإصدار ' + VERSION + '</div>' +
+    '<div class="endrow"><div class="srow"><button class="danger" onclick="wipeAll()">صفّر التقدم</button></div>' +
+    '<div class="srow"><button class="ghost" onclick="exitApp()">خروج</button></div></div>' +
     '</div>';
   sheet.style.display = "flex";
   requestAnimationFrame(function(){ sheet.classList.add("show"); });
@@ -800,6 +804,6 @@ setTimeout(checkWhatsNew, 3000);
 </script>
 <div class="foot"><span>م/ إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
 <div id="sheet" class="sheet"></div>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=18",{updateViaCache:"none"});});}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=19",{updateViaCache:"none"});});}</script>
 </body>
 </html>
