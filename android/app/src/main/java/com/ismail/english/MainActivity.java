@@ -6,7 +6,9 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -18,6 +20,7 @@ import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
+import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -49,6 +52,15 @@ public class MainActivity extends Activity {
     private static final String START_URL = "https://" + HOST + "/assets/english.html";
     private static final int REQ_MIC_SPEECH = 1001;
     private static final int REQ_MIC_WEB = 1002;
+    private static final int REQ_NOTIF = 1003;
+
+    /**
+     * Asks the page what the back button should do. It answers 1 when it closed
+     * something (a sheet, a popup, or went back to the words tab) and 0 when
+     * there is nothing left to close.
+     */
+    private static final String BACK_JS =
+            "(function(){try{return (window.__onBack&&window.__onBack())?1:0;}catch(e){return 0;}})()";
 
     private WebView web;
 
@@ -69,6 +81,9 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         initTts();
+        Notify.ensureChannels(this);
+        Reminders.scheduleNext(this);
+        UpdateCheck.schedule(this);
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .setDomain(HOST)
@@ -255,6 +270,37 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void requestNotifications() {
+        boolean granted = Build.VERSION.SDK_INT < 33
+                || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
+        if (!granted) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF);
+            return;
+        }
+        if (!Notify.allowed(this)) {
+            // The permission is there but notifications are switched off for the app.
+            openNotificationSettings();
+            return;
+        }
+        js("window.__notifResult && window.__notifResult(true)");
+    }
+
+    private void openNotificationSettings() {
+        try {
+            Intent intent;
+            if (Build.VERSION.SDK_INT >= 26) {
+                intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            } else {
+                intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+            }
+            startActivity(intent);
+        } catch (Exception ignored) {
+            // no settings screen to open
+        }
+    }
+
     private void cancelRecognition() {
         recognitionWanted = false;
         if (recognizer != null) {
@@ -358,6 +404,12 @@ public class MainActivity extends Activity {
             } else {
                 js("window.__micDenied && window.__micDenied()");
             }
+        } else if (requestCode == REQ_NOTIF) {
+            if (granted && !Reminders.prefs(this).getBoolean(Reminders.KEY_SET, false)) {
+                // First time he says yes: turn the daily reminders on for him.
+                Reminders.setEnabled(this, true);
+            }
+            js("window.__notifResult && window.__notifResult(" + granted + ")");
         }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
@@ -421,6 +473,42 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() {
                     MainActivity.this.askMic(REQ_MIC_WEB);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean remindersEnabled() {
+            return Reminders.enabled(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean setReminders(boolean on) {
+            return Reminders.setEnabled(MainActivity.this, on);
+        }
+
+        @JavascriptInterface
+        public boolean notificationsAllowed() {
+            return Notify.allowed(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void askNotifications() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    requestNotifications();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void testNotification() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Notify.post(MainActivity.this, Notify.ID_TEST, Notify.CH_REMINDERS,
+                            "English Daily 📚", "الإشعارات شغالة. كده هنقدر نفكّرك كل يوم.");
                 }
             });
         }
@@ -492,12 +580,28 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * The phone's back button never reloads the app and never lands on the start
+     * page: the page gets the first say, and when it has nothing to close the app
+     * goes to the background (so it comes back exactly where he left it).
+     */
     @Override
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) {
-            web.goBack();
-        } else {
-            super.onBackPressed();
+        if (web == null) {
+            moveTaskToBack(true);
+            return;
+        }
+        try {
+            web.evaluateJavascript(BACK_JS, new ValueCallback<String>() {
+                @Override
+                public void onReceiveValue(String value) {
+                    if (!"1".equals(value)) {
+                        moveTaskToBack(true);
+                    }
+                }
+            });
+        } catch (Exception e) {
+            moveTaskToBack(true);
         }
     }
 

@@ -17,11 +17,20 @@ APK always carries whatever is on `main`.
   `SpeechRecognizer` (`startListening`, `stopListening`, `askMic`). Results go
   back through `window.__speechResult/__speechStart/__speechError`; the same
   page in a browser keeps using the browser APIs.
-- `app/src/main/AndroidManifest.xml` — two permissions: `INTERNET` (only for the
-  update check, which reads `version.json` from GitHub Pages) and `RECORD_AUDIO`
-  (the microphone for "اختبر نطقي" and "سجّل"), plus the `<queries>` entries that
-  Android 11+ needs before an app can see the phone's speech engine and
-  recogniser.
+- `app/src/main/AndroidManifest.xml` — `INTERNET` (the update check, which reads
+  `version.json` from GitHub Pages, and speech recognition), `RECORD_AUDIO` (the
+  microphone for "اختبر نطقي" and "سجّل"), `POST_NOTIFICATIONS` (reminders and
+  the new-version notice), `RECEIVE_BOOT_COMPLETED` (re-book the reminders after
+  a restart), plus the `<queries>` entries Android 11+ needs before an app can
+  see the phone's speech engine and recogniser.
+- `Notify.java` — the two notification channels (reminders, updates) and posting.
+- `Reminders.java` — the three daily slots (9/15/21), the message pools, and the
+  AlarmManager booking (`setAndAllowWhileIdle`, so no exact-alarm permission).
+- `ReminderReceiver.java` — fires a slot: post the reminder, book the next one.
+- `BootReceiver.java` — after BOOT_COMPLETED / MY_PACKAGE_REPLACED: re-book the
+  reminders and the daily update check.
+- `UpdateCheck.java` + `UpdateWorker.java` — WorkManager, once a day, reads the
+  published `version.json` and posts one notification per new version.
 - `signing/release.jks` — the app's signing key, so a new APK installs over the
   old one and keeps the saved words. Key alias `ismail`; the password is in
   `app/build.gradle`.

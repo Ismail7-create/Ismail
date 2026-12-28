@@ -251,6 +251,112 @@ function openUpdatePage(){
   // phone's browser (MainActivity sends every outside link there).
   location.href = RELEASES_PAGE;
 }
+
+/* ---------- notifications and the daily reminders (app only) ---------- */
+function remindersOn(){
+  const br = bridge();
+  if(br && br.remindersEnabled){ try{ return !!br.remindersEnabled(); }catch(e){} }
+  return false;
+}
+function notifAllowed(){
+  const br = bridge();
+  if(br && br.notificationsAllowed){ try{ return !!br.notificationsAllowed(); }catch(e){} }
+  return false;
+}
+function toggleReminders(){
+  const br = bridge();
+  if(!br || !br.setReminders) return;
+  let on = false;
+  try{ on = !!br.setReminders(!remindersOn()); }catch(e){}
+  toast(on ? "التذكير اليومي اتشغل ✓" : "التذكير اليومي اتقفل");
+  openSettings();
+}
+function allowNotifications(){
+  const br = bridge();
+  if(!br || !br.askNotifications) return;
+  window.__notifResult = function(granted){
+    toast(granted ? "الإشعارات اتسمحت ✓" : "الإشعارات مرفوضة. تقدر تسمحها من إعدادات الفون ← التطبيقات ← English Daily ← الإشعارات.");
+    openSettings();
+  };
+  try{ br.askNotifications(); }catch(e){}
+}
+function testNotifApp(){
+  const br = bridge();
+  if(br && br.testNotification){
+    try{ br.testNotification(); toast("بعتنا إشعار تجريبي، شوفه في شريط الإشعارات"); return; }catch(e){}
+  }
+}
+function maybeAskNotifApp(){
+  if(!inApp()) return;
+  const br = bridge();
+  if(!br || !br.askNotifications) return;
+  if(notifAllowed()) return;
+  let asked = "";
+  try{ asked = localStorage.getItem("eng_notif_asked") || ""; }catch(e){}
+  if(asked === "1") return;
+  try{ localStorage.setItem("eng_notif_asked", "1"); }catch(e){}
+  setTimeout(function(){ try{ br.askNotifications(); }catch(e){} }, 900);
+}
+
+/* ---------- the phone's back button ---------- */
+function elShown(id){
+  const el = document.getElementById(id);
+  if(!el) return false;
+  if(el.classList && el.classList.contains("show")) return true;
+  return el.style.display === "flex" || el.style.display === "block";
+}
+window.__onBack = function(){
+  try{
+    // privacy / license page: step back to the app instead of leaving it
+    if(!/english\.html$/.test(location.pathname)){ history.back(); return true; }
+    if(elShown("intro")){ closeIntro(); return true; }
+    if(elShown("uppop")){ closeUpPop(); return true; }
+    if(elShown("perms")){ closePerms(); return true; }
+    if(elShown("wn")){ closeWhatsNew(); return true; }
+    if(elShown("bk")){ closeBackup(); return true; }
+    if(elShown("sheet")){ closeSettings(); return true; }
+    if($("quick") && $("quick").classList.contains("show")){ $("quick").classList.remove("show"); quickKind = null; return true; }
+    if($("spd") && $("spd").classList.contains("show")){ $("spd").classList.remove("show"); return true; }
+    if(mode !== "w"){ setMode("w"); return true; }
+  }catch(e){}
+  return false;
+};
+
+/* ---------- swipe between the tabs (Arabic: right = next) ---------- */
+(function(){
+  const ORDER = ["w", "s", "r", "q", "t"];
+  let sx = 0, sy = 0, track = false;
+  function blocked(target){
+    try{
+      if(document.querySelector("#sheet.show,#intro.show,#perms.show,#wn.show,#bk.show,#uppop.show")) return true;
+      if(target && target.closest && target.closest("input,textarea,select,.rng,.spdbox,.quick,.bcode,audio")) return true;
+    }catch(e){}
+    return false;
+  }
+  document.addEventListener("touchstart", function(e){
+    if(e.touches.length !== 1){ track = false; return; }
+    if(blocked(e.target)){ track = false; return; }
+    sx = e.touches[0].clientX;
+    sy = e.touches[0].clientY;
+    track = true;
+  }, {passive:true});
+  document.addEventListener("touchend", function(e){
+    if(!track) return;
+    track = false;
+    const t = e.changedTouches && e.changedTouches[0];
+    if(!t) return;
+    const dx = t.clientX - sx;
+    const dy = t.clientY - sy;
+    if(Math.abs(dx) < 60) return;
+    if(Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+    const i = ORDER.indexOf(mode);
+    if(i < 0) return;
+    let ni = (dx > 0) ? i + 1 : i - 1;
+    if(ni < 0) ni = ORDER.length - 1;
+    if(ni >= ORDER.length) ni = 0;
+    if(ni !== i) setMode(ORDER[ni]);
+  }, {passive:true});
+})();
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 
@@ -825,12 +931,21 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.4.0";
-const BUILD = 15;
+const VERSION = "1.5.0";
+const BUILD = 16;
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
+  {v:"1.5.0", b:16, d:"28 ديسمبر 2026", items:[
+    "إشعارات حقيقية: تذكير ٣ مرات في اليوم (٩ الصبح، ٣ العصر، ٩ بالليل) برسايل مختلفة كل مرة",
+    "إشعار «نسخة جديدة» بيوصلك حتى لو التطبيق مقفول، وأول ما تفتح التطبيق بالنت",
+    "سويتش في الإعدادات يشغّل ويقفل التذكيرات، وزرار «جرّب» تتأكد إن الإشعارات شغالة",
+    "زرار الرجوع في الفون مبيرجعكش لصفحة البداية، بيقفل اللي مفتوح الأول",
+    "اسحب بإصبعك يمين أو شمال على الشاشة تنقل بين التابات بالترتيب",
+    "الخروج من الإعدادات بيرجّعك لنفس التاب اللي كنت فيها",
+    "سياسة الخصوصية اتكتبت من جديد، كلها عن التطبيق ومفيش فيها أي حاجة عن موقع"
+  ]},
   {v:"1.4.0", b:15, d:"28 ديسمبر 2026", items:[
     "الصوت بقى شغال جوه التطبيق: «اسمع الكلمة» و«اسمع الجملة» والقاموس بينطقوا بصوت أندرويد نفسه",
     "«اختبر نطقي» بقى شغال جوه التطبيق بالمايك، وبيقارن نطقك بنفس منطق المتصفح",
@@ -941,9 +1056,16 @@ function openSettings(){
     '<div class="sect">التطبيق</div>' +
     '<div class="srow"><span>مميزات التطبيق</span><button class="ghost" onclick="showIntro(true)">اعرض</button></div>' +
     '<div class="srow"><span>نسخة احتياطية</span><button class="ghost" onclick="openBackup()">اعمل</button></div>' +
+    '<div class="sect">الإشعارات والتذكيرات</div>' +
+    (inApp()
+      ? (notifAllowed()
+          ? '<div class="srow"><span>الإشعارات · مسموحة</span><button class="ghost" onclick="testNotifApp()">جرّب</button></div>'
+          : '<div class="srow"><span>الإشعارات · مقفولة</span><button class="ghost" onclick="allowNotifications()">اسمح</button></div>') +
+        '<div class="srow"><span>تذكير يومي · ' + (remindersOn() ? "شغال" : "مقفول") + '</span><button class="ghost" onclick="toggleReminders()">' + (remindersOn() ? "اقفل" : "شغّل") + '</button></div>' +
+        '<div class="shint">التذكير بيوصلك ٣ مرات في اليوم (٩ الصبح، ٣ العصر، ٩ بالليل) برسايل مختلفة. لو مش بييجي: من إعدادات الفون اسمح للتطبيق بالتشغيل التلقائي (Autostart) وخلي البطارية «بدون قيود».</div>'
+      : '<div class="srow"><span>الإشعارات</span><button class="ghost" onclick="testNotif()">جرّب</button></div>') +
     '<div class="sect">التحديثات</div>' +
     '<div class="srow"><span>التحقق من التحديثات</span><button class="ghost" onclick="checkUpdate(false)">تحقق</button></div>' +
-    (inApp() ? '' : '<div class="srow"><span>الإشعارات</span><button class="ghost" onclick="testNotif()">جرّب</button></div>') +
     '<div class="srow"><span>الجديد في النسخة</span><button class="ghost" onclick="showWhatsNew()">اعرض</button></div>' +
     '<div class="srow"><button class="ghost" onclick="suggestIdea()">اقترح فكرة أو ميزة</button></div>' +
     '<div class="sect">حول</div>' +
@@ -1253,7 +1375,7 @@ metaPut("./eng-runver", BUILD);
 
 function isNewer(j){
   if(!j) return false;
-  if(typeof j.build === "number") return j.build !== BUILD;
+  if(typeof j.build === "number" && typeof BUILD === "number") return j.build > BUILD;
   return !!j.version && j.version !== VERSION;
 }
 function startupUpdateCheck(){
@@ -1277,9 +1399,9 @@ function showUpdatePopup(j){
     '<h2>تحديث جديد</h2>' +
     '<p class="introsub">' + (inApp() ? "وصلت نسخة جديدة. نزّلها من صفحة التحميل وثبّتها فوق القديمة، وتقدمك هيفضل زي ما هو:" : "وصلت نسخة جديدة من التطبيق. دي الحاجات اللي اتضافت:") + '</p>' +
     '<div class="iflist">' + feats + '</div>' +
-    '<div class="introver">الإصدار ' + esc2(VERSION) + '</div>' +
+    '<div class="introver">النسخة الجديدة ' + esc2(j.version || "") + '</div>' +
     (inApp()
-      ? '<button class="pri introbtn" onclick="openUpdatePage()">نزّل النسخة الجديدة</button>'
+      ? '<button class="pri introbtn" onclick="openUpdatePage()">نزّل التحديث</button>'
       : '<button class="pri introbtn" onclick="doUpdate()">تحديث</button>') +
     '<div class="row" style="max-width:none;margin-top:10px"><button onclick="closeUpPop()">إلغاء</button></div>' +
     '</div>';
@@ -1420,6 +1542,7 @@ function restoreBackup(){
 }
 
 setTimeout(maybeAskPerms, 5200);
+setTimeout(maybeAskNotifApp, 3400);
 setTimeout(registerPeriodic, 6000);
 document.addEventListener("visibilitychange", function(){
   if(!document.hidden){ setTimeout(startupUpdateCheck, 800); }
