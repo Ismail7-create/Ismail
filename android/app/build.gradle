@@ -2,6 +2,38 @@ plugins {
     id 'com.android.application'
 }
 
+// ---- Signing ---------------------------------------------------------------
+// The keystore and its password are NOT in this repository. At build time they
+// come from the environment, or from a properties file outside the repo:
+//
+//   KEYSTORE_FILE        absolute path to the keystore (.jks / .p12)
+//   KEYSTORE_PASSWORD    keystore password (same as the key password)
+//   KEY_ALIAS            key alias inside the keystore
+//   KEY_PASSWORD         key password (same as the keystore password)
+//   KEYSTORE_PROPERTIES  optional path to a properties file holding the keys
+//                        storeFile, storePassword, keyAlias, keyPassword
+//                        (default: ~/.english-daily/keystore.properties)
+//
+// android/README.md says where the keystore lives and that the password is in
+// the vault. Nothing secret may be committed here again.
+def signingProps = new Properties()
+def signingPropsFile = file(System.getenv('KEYSTORE_PROPERTIES') ?: "${System.getProperty('user.home')}/.english-daily/keystore.properties")
+if (signingPropsFile.exists()) {
+    signingPropsFile.withInputStream { signingProps.load(it) }
+}
+def signingValue = { String envName, String propName ->
+    def v = System.getenv(envName) ?: signingProps.getProperty(propName)
+    return (v == null || v.trim().isEmpty()) ? null : v.trim()
+}
+def signingStoreFile = signingValue('KEYSTORE_FILE', 'storeFile')
+
+gradle.taskGraph.whenReady { graph ->
+    def needsSigning = graph.allTasks.any { it.name.toLowerCase().contains('release') }
+    if (needsSigning && signingStoreFile == null) {
+        throw new GradleException("No signing key configured. Set KEYSTORE_FILE, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD (or KEYSTORE_PROPERTIES). See android/README.md.")
+    }
+}
+
 android {
     namespace 'com.ismail.english'
     compileSdk 34
@@ -10,21 +42,20 @@ android {
         applicationId 'com.ismail.english'
         minSdk 24
         targetSdk 34
-        // Keep these in step with version.json in the repo root.
-        versionCode 19
+        // Keep these in step with version.json and the BUILD constant in
+        // english.html.
+        versionCode 20
         versionName '1.0.0'
     }
 
-    // Personal app key so that future APKs install as an update over the
-    // installed app (a different key would force an uninstall and lose the
-    // saved words). It lives in this repo because GitHub Actions can only
-    // reach it from the repository itself.
     signingConfigs {
         release {
-            storeFile rootProject.file('signing/release.jks')
-            storePassword 'oMrP8mculQiacIumwY5JZv8S'
-            keyAlias 'ismail'
-            keyPassword 'oMrP8mculQiacIumwY5JZv8S'
+            if (signingStoreFile != null) {
+                storeFile file(signingStoreFile)
+                storePassword signingValue('KEYSTORE_PASSWORD', 'storePassword')
+                keyAlias signingValue('KEY_ALIAS', 'keyAlias')
+                keyPassword signingValue('KEY_PASSWORD', 'keyPassword')
+            }
         }
     }
 

@@ -1,0 +1,6 @@
+# Signing material must never be committed (see android/README.md).
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing/

@@ -46,6 +46,20 @@ jobs:
           cp english.html manifest.json icon-192.png icon-512.png dict.json privacy.html LICENSE.md sw.js version.json android/app/src/main/assets/
           ls -l android/app/src/main/assets
 
+      - name: Write the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -e
+          test -n "$KEYSTORE_BASE64" || { echo "secrets.KEYSTORE_BASE64 is not set"; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "secrets.KEYSTORE_PASSWORD is not set"; exit 1; }
+          mkdir -p "$HOME/.english-daily"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$HOME/.english-daily/english-daily-release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$HOME/.english-daily/english-daily-release.jks" "$KEYSTORE_PASSWORD" \
+            "ismail-english-release" "$KEYSTORE_PASSWORD" > "$HOME/.english-daily/keystore.properties"
+
       - name: Build release APK
         working-directory: android
         run: gradle --no-daemon --stacktrace assembleRelease
@@ -61,7 +75,7 @@ jobs:
           "$BT/aapt" dump badging "$APK" | head -15
           unzip -l "$APK" | grep -E 'AndroidManifest.xml|classes.dex|assets/(english.html|dict.json)'
           mkdir -p out
-          cp "$APK" "out/EnglishDaily-1.3.0.apk"
+          cp "$APK" "out/EnglishDaily-1.0.0-r2.apk"
           ls -l out
 
       - name: Publish GitHub release
@@ -69,7 +83,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          gh release delete v1.3.0-apk --yes --cleanup-tag || true
-          gh release create v1.3.0-apk out/EnglishDaily-1.3.0.apk \
-            --title "English Daily 1.3.0 — APK" \
+          gh release delete v1.0.0-apk-r2 --yes --cleanup-tag || true
+          gh release create v1.0.0-apk-r2 out/EnglishDaily-1.0.0-r2.apk \
+            --title "English Daily 1.0.0 (build 20) — APK" \
             --notes-file android/RELEASE_NOTES.md

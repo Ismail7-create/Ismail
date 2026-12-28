@@ -5,3 +5,11 @@ app/src/main/assets/
 local.properties
 *.iml
 .idea/
+
+# Never commit signing material. The keystore and its password live outside
+# the repository; see README.md.
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing/

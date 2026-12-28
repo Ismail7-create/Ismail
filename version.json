@@ -1,6 +1,6 @@
 {
  "version": "1.0.0",
- "build": 19,
- "notes": "الإصدار الأول: التطبيق بيفضل مكان ما سيبته، و«سجّل» اتصلح، و«شارك التطبيق» بيبعت التطبيق نفسه",
- "apk": "https://github.com/Ismail7-create/Ismail/releases/download/v1.0.0-apk/EnglishDaily-1.0.0.apk"
+ "build": 20,
+ "notes": "نسخة موقّعة بمفتاح جديد بعد ما اتشال المفتاح القديم من الريبو. لازم تمسح التطبيق القديم وتثبّت دي.",
+ "apk": "https://github.com/Ismail7-create/Ismail/releases/download/v1.0.0-apk-r2/EnglishDaily-1.0.0-r2.apk"
 }
