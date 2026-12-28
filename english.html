@@ -96,6 +96,13 @@ button:active{transform:scale(.97)}
 .wntag{display:inline-block;font-size:10px;background:linear-gradient(135deg,#7c6bff,#5b46ff);color:#fff;padding:3px 9px;border-radius:8px;margin-inline-start:8px;vertical-align:middle;font-weight:700}
 .wnul{margin:10px 0 0;padding-inline-start:20px}
 .wnul li{font-size:13.5px;color:#c9cde0;line-height:2;margin-bottom:6px}
+.hgroup{display:flex;align-items:center;gap:8px}
+.hbtn{flex:0 0 auto;width:34px;height:34px;padding:0;border-radius:50%;background:#14141f;border:1px solid #2a2a3d;font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;color:#c9cde0}
+.quick{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:106;display:none;background:#14141f;border:1px solid #2a2a3d;border-radius:18px;padding:14px 16px;width:min(300px,86vw);box-shadow:0 18px 40px rgba(0,0,0,.55)}
+.quick.show{display:block}
+.qtitle{font-size:13px;color:#dfe2ee;margin-bottom:12px;text-align:center}
+.qhint{font-size:11px;color:#5c6178;margin-top:10px;text-align:center;line-height:1.7}
+#dimmer{position:fixed;inset:0;background:#000;pointer-events:none;z-index:104;opacity:0}
 .upbar{position:fixed;left:12px;right:12px;top:10px;z-index:105;display:none;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#7c6bff,#5b46ff);color:#fff;font-size:13px;box-shadow:0 12px 30px rgba(109,92,255,.45)}
 .upbar.show{display:flex}
 .upbar span{flex:1;line-height:1.7}
@@ -108,9 +115,11 @@ button:active{transform:scale(.97)}
 <link rel="apple-touch-icon" href="./icon-192.png">
 </head>
 <body>
+<div id="dimmer"></div>
+<div id="quick" class="quick"><div class="qtitle" id="qtitle"></div><input id="qrange" class="rng" type="range" min="0" max="100" oninput="quickSet(this.value)"><div class="qhint" id="qhint"></div></div>
 <div id="upbar" class="upbar"></div>
 <div id="splash" class="splash" onclick="hideSplash()"><div class="splashtop">تعلّم الإنجليزية بسهولة</div><div class="splashicon">E</div><div class="splashtitle">English Daily</div><div class="splashsub">كلمات وجمل ومراجعة، كل يوم</div><div class="splashmade">Made by<br><b>Eng. Ismail Ahmed</b></div></div>
-<header><span id="pos">—</span><span id="score">—</span><button class="gear" onclick="openSettings()">⚙</button></header>
+<header><span id="pos">—</span><span id="score">—</span><span class="hgroup"><button class="hbtn" onclick="toggleQuick(event,'vol')">🔊</button><button class="hbtn" onclick="toggleQuick(event,'bri')">☀️</button><button class="gear" onclick="openSettings()">⚙</button></span></header>
 <div class="sub" id="sub">—</div>
 <div class="bar"><i id="fill"></i></div>
 <div class="tabs"><button id="tabW" class="on" onclick="setMode('w')">كلمات</button><button id="tabS" onclick="setMode('s')">جمل</button><button id="tabR" onclick="setMode('r')">مراجعة</button></div>
@@ -131,10 +140,10 @@ const DKEY = "eng_days_v4";
 const SETKEY = "eng_set_v6";
 const SENT_PER = 5;
 const REV_PER = 10;
-const DEF = { vol: 1, gender: "f", perDay: 12, size: 32 };
+const DEF = { vol: 1, gender: "f", perDay: 10, size: 32, bright: 1 };
 let S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(SETKEY) || "{}"));
 function saveS(){ localStorage.setItem(SETKEY, JSON.stringify(S)); }
-function perDay(){ return S.perDay || 12; }
+function perDay(){ var n = S.perDay || 10; return (n === 10 || n === 20 || n === 30) ? n : 10; }
 
 let mode = "w";
 let known = new Set(JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLDKEY) || "[]"));
@@ -212,7 +221,8 @@ function renderWord(){
   const pic = c[2] ? '<div class="picwrap"><div class="pic">' + c[2] + '</div></div>' : '';
   const ex  = c[3] ? '<div class="ex">' + esc(c[3]) + '</div>' : '';
   $("wrap").innerHTML = '<div class="card">' + pic + '<div class="word" style="font-size:' + (S.size || 32) + 'px">' + esc(c[0]) + '</div><div class="meaning">' + c[1] + '</div>' + ex + '</div>' +
-   '<div class="row"><button onclick="speak(false)">🔊 اسمع</button><button onclick="speak(true)">🐢 بطيء</button></div>' +
+   '<div class="row"><button onclick="speak(false)">🔊 اسمع الكلمة</button><button onclick="speak(true)">🐢 بطيء</button></div>' +
+   (c[3] ? '<div class="row"><button onclick="speakEx(false)">📖 اسمع الجملة</button><button onclick="speakEx(true)">🐢 بطيء</button></div>' : '') +
    '<div class="row"><button class="listen" id="lisBtn" onclick="listen()">🎧 اختبر نطقي</button><button class="rec" id="recBtn" onclick="toggleRec()">🎙 سجّل</button></div>' +
    '<div class="row"><button onclick="mark()">✅ عرفتها</button><button class="pri" onclick="next()">التالي ←</button></div>';
   head((idx + 1) + " / " + today.length, known.size + " / " + BANK.length,
@@ -327,7 +337,12 @@ function speak(slow){
   speechSynthesis.cancel();
   const c = today[idx];
   say(c[0], slow);
-  if(c[3]) setTimeout(function(){ say(c[3], slow); }, slow ? 1500 : 1100);
+}
+function speakEx(slow){
+  if(!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const c = today[idx];
+  if(c && c[3]) say(c[3], slow);
 }
 function speakSent(slow){
   if(!window.speechSynthesis) return;
@@ -367,15 +382,15 @@ function saveAdd(){
 }
 
 /* ---------- updates ---------- */
-const VERSION = "1.2.1";
+const VERSION = "1.3.0";
 let upInfo = null;
 
 /* ---------- what's new ---------- */
 const CHANGELOG = [
-  {v:"1.2.1", d:"28 ديسمبر 2026", items:[
-    "«الجديد في النسخة» بقى يعرض تحديث النسخة الحالية بس، من غير النسخ القديمة",
-    "الإصدار بيظهر في الإعدادات وبيتحدث لوحده",
-    "تحسينات صغيرة في الشكل والسرعة"
+  {v:"1.3.0", d:"28 ديسمبر 2026", items:[
+    "الكلمة بتتنطق لوحدها، والجملة ليها زرار لوحده عشان تسمعها براحتك",
+    "زرار الصوت والسطوع بقوا في الشاشة الرئيسية فوق، مش محتاج تروح للإعدادات",
+    "عدد الكلمات في اليوم بقى 10 و 20 و 30"
   ]}
 ];
 function esc2(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -460,7 +475,7 @@ function openSettings(){
     '<div class="srow"><button class="ghost" onclick="testVoice()">جرّب الصوت</button></div>' +
 
     '<div class="sect">التعلم</div>' +
-    '<div class="srow"><span>كلمات في اليوم</span><div class="seg"><button class="' + (perDay() === 12 ? "on" : "") + '" onclick="setPerDay(12)">12</button><button class="' + (perDay() === 20 ? "on" : "") + '" onclick="setPerDay(20)">20</button><button class="' + (perDay() === 30 ? "on" : "") + '" onclick="setPerDay(30)">30</button></div></div>' +
+    '<div class="srow"><span>كلمات في اليوم</span><div class="seg"><button class="' + (perDay() === 10 ? "on" : "") + '" onclick="setPerDay(10)">10</button><button class="' + (perDay() === 20 ? "on" : "") + '" onclick="setPerDay(20)">20</button><button class="' + (perDay() === 30 ? "on" : "") + '" onclick="setPerDay(30)">30</button></div></div>' +
     '<div class="srow"><span>حجم الكلمة</span><input id="sz" class="rng" type="range" min="22" max="48" value="' + (S.size || 32) + '" oninput="setSizeLive(this.value)"></div>' +
     '<div class="srow"><button class="ghost" onclick="shareApp()">شارك التطبيق</button></div>' +
 
@@ -484,6 +499,35 @@ function closeSettings(){
   const sheet = $("sheet");
   sheet.classList.remove("show");
   setTimeout(function(){ sheet.style.display = "none"; }, 220);
+}
+let quickKind = null;
+function toggleQuick(ev, kind){
+  if(ev && ev.stopPropagation) ev.stopPropagation();
+  const q = $("quick");
+  if(quickKind === kind && q.classList.contains("show")){ q.classList.remove("show"); quickKind = null; return; }
+  quickKind = kind;
+  if(kind === "vol"){
+    $("qtitle").textContent = "🔊 مستوى الصوت";
+    $("qhint").textContent = "بيتحفظ لوحده";
+    $("qrange").value = Math.round((S.vol === undefined ? 1 : S.vol) * 100);
+  } else {
+    $("qtitle").textContent = "☀️ سطوع الشاشة";
+    $("qhint").textContent = "ده سطوع التطبيق نفسه. سطوع الفون بيتظبط من إعدادات الفون.";
+    $("qrange").value = Math.round((S.bright === undefined ? 1 : S.bright) * 100);
+  }
+  q.classList.add("show");
+}
+function quickSet(v){
+  if(quickKind === "vol"){
+    S.vol = (+v) / 100; saveS();
+    if(window.speechSynthesis){ speechSynthesis.cancel(); say("Hello", false); }
+  } else {
+    S.bright = (+v) / 100; saveS(); applyBright();
+  }
+}
+function applyBright(){
+  const b = (typeof S.bright === "number") ? S.bright : 1;
+  const d = $("dimmer"); if(d) d.style.opacity = String(Math.max(0, Math.min(0.65, (1 - b) * 1.08)));
 }
 function setVol(v){ S.vol = (+v) / 100; saveS(); say("Hello, this is your English app.", false); }
 function setGender(g){ S.gender = g; saveS(); if($("gm")) $("gm").className = (g === "m" ? "on" : ""); if($("gf")) $("gf").className = (g === "f" ? "on" : ""); testVoice(); }
@@ -588,6 +632,8 @@ function listen(){
   try{ recog.start(); }catch(err){ listening = false; }
 }
 
+document.addEventListener("click", function(e){ var q = $("quick"); if(!q || !q.classList.contains("show")) return; if(q.contains(e.target)) return; if(e.target.closest && e.target.closest(".hbtn")) return; q.classList.remove("show"); quickKind = null; });
+applyBright();
 pick(); render();
 setTimeout(hideSplash, 2400);
 setTimeout(function(){ checkUpdate(true); }, 3200);
@@ -595,6 +641,6 @@ setTimeout(checkWhatsNew, 3000);
 </script>
 <div class="foot"><span>م/ إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
 <div id="sheet" class="sheet"></div>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=11",{updateViaCache:"none"});});}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=12",{updateViaCache:"none"});});}</script>
 </body>
 </html>
