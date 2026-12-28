@@ -1,4 +1,4 @@
-const CACHE = "eng-v31-1";
+const CACHE = "eng-v32-1";
 const DICTCACHE = "eng-dict-v1";
 const META = "eng-meta-v1";
 const FILES = ["./english.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
