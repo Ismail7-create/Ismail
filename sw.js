@@ -1,4 +1,4 @@
-const CACHE = "eng-v8-1";
+const CACHE = "eng-v9-1";
 const FILES = ["./english.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(FILES); }).then(function(){ return self.skipWaiting(); }));
@@ -10,6 +10,7 @@ self.addEventListener("activate", function(e){
 });
 self.addEventListener("fetch", function(e){
   if(e.request.method !== "GET") return;
+  if(/version\.json/.test(e.request.url)) return;
   var isDoc = (e.request.mode === "navigate") || /\.html(\?|$)/.test(e.request.url);
   if(isDoc){
     e.respondWith(

@@ -91,12 +91,19 @@ button:active{transform:scale(.97)}
 .abouttxt{font-size:13px;color:#8b90a8;line-height:1.9;margin-top:8px}
 .wabtn{display:inline-block;margin-top:14px;padding:12px 18px;border-radius:14px;background:#16a34a;color:#fff;text-decoration:none;font-size:14px;font-weight:700}
 .ver{font-size:11px;color:#4d5271;margin-top:12px}
+.upbar{position:fixed;left:12px;right:12px;top:10px;z-index:105;display:none;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#7c6bff,#5b46ff);color:#fff;font-size:13px;box-shadow:0 12px 30px rgba(109,92,255,.45)}
+.upbar.show{display:flex}
+.upbar span{flex:1;line-height:1.7}
+.upbar button{flex:0 0 auto;background:#fff;color:#3b2bd6;border:none;padding:9px 14px;border-radius:12px;font-weight:700;font-size:13px}
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(10px);z-index:140;background:#1b1b28;border:1px solid #2e2e42;color:#e9e9f2;font-size:13px;padding:12px 18px;border-radius:14px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;max-width:88%;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#08080f">
 <link rel="apple-touch-icon" href="./icon-192.png">
 </head>
 <body>
+<div id="upbar" class="upbar"></div>
 <div id="splash" class="splash" onclick="hideSplash()"><div class="splashtop">تعلّم الإنجليزية بسهولة</div><div class="splashicon">E</div><div class="splashtitle">English Daily</div><div class="splashsub">كلمات وجمل ومراجعة، كل يوم</div><div class="splashmade">Made by<br><b>Ismail Ahmed</b></div></div>
 <header><span id="pos">—</span><span id="score">—</span><button class="gear" onclick="openSettings()">⚙</button></header>
 <div class="sub" id="sub">—</div>
@@ -354,6 +361,41 @@ function saveAdd(){
   setMode("w");
 }
 
+/* ---------- updates ---------- */
+const VERSION = "1.1.0";
+let upInfo = null;
+function toast(msg){
+  let t = $("toast");
+  if(!t){ t = document.createElement("div"); t.id = "toast"; t.className = "toast"; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove("show"); }, 2800);
+}
+function checkUpdate(silent){
+  fetch("./version.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
+    if(j && j.version && j.version !== VERSION){ upInfo = j; showUpBar(j); if(!silent) toast("فيه نسخة جديدة " + j.version); }
+    else if(!silent){ toast("انت على آخر إصدار (" + VERSION + ")"); }
+  }).catch(function(){ if(!silent){ toast("مش قادر أوصل للنت. جرّب وانت متصل."); } });
+}
+function showUpBar(j){
+  const b = $("upbar"); if(!b) return;
+  b.innerHTML = '<span>نسخة جديدة ' + j.version + ' — ' + (j.notes || "تحديثات وتحسينات") + '</span><button onclick="doUpdate()">تحديث</button>';
+  b.classList.add("show");
+}
+function doUpdate(){
+  toast("بنزّل التحديث...");
+  const b = $("upbar"); if(b) b.classList.remove("show");
+  fetch("./english.html?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : null; }).catch(function(){ return null; }).then(function(){
+    if(navigator.serviceWorker && navigator.serviceWorker.getRegistration){
+      navigator.serviceWorker.getRegistration().then(function(reg){ if(reg && reg.update) reg.update().catch(function(){}); }).catch(function(){});
+    }
+    setTimeout(function(){ location.reload(); }, 600);
+  });
+}
+function suggestIdea(){
+  const url = "https://wa.me/201026458542?text=" + encodeURIComponent("عندي فكرة أو ميزة لتطبيق English Daily: ");
+  window.open(url, "_blank");
+}
+
 /* ---------- settings ---------- */
 function openSettings(){
   const sheet = $("sheet");
@@ -373,11 +415,14 @@ function openSettings(){
     '<div class="srow"><span>حجم الكلمة</span><input id="sz" class="rng" type="range" min="22" max="48" value="' + (S.size || 32) + '" oninput="setSizeLive(this.value)"></div>' +
     '<div class="srow"><button class="ghost" onclick="shareApp()">شارك التطبيق</button></div>' +
 
+    '<div class="sect">التحديثات</div>' +
+    '<div class="srow"><span>الإصدار ' + VERSION + '</span><button class="ghost" onclick="checkUpdate(false)">تحقق من التحديثات</button></div>' +
+    '<div class="srow"><button class="ghost" onclick="suggestIdea()">اقترح فكرة أو ميزة</button></div>' +
     '<div class="sect">حول</div>' +
     '<div class="about"><div class="aboutname">إسماعيل أحمد</div>' +
       '<div class="abouttxt">تطبيق تعلّم إنجليزي عربي الأول، مبني حوالين كلام الشغل والحياة اليومية. بيعمل أوفلاين بالكامل.</div>' +
       '<a class="wabtn" href="https://wa.me/201026458542" target="_blank" rel="noopener">تواصل معايا على واتساب</a>' +
-      '<div class="ver">الإصدار 1.0</div></div>' +
+      '<div class="ver">الإصدار ' + VERSION + '</div></div>' +
 
     '<div class="srow" style="margin-top:16px"><button class="danger" onclick="wipeAll()">صفّر التقدم</button></div>' +
     '<div class="srow"><button class="ghost" onclick="exitApp()">خروج</button></div>' +
@@ -495,9 +540,10 @@ function listen(){
 
 pick(); render();
 setTimeout(hideSplash, 2400);
+setTimeout(function(){ checkUpdate(true); }, 3200);
 </script>
 <div class="foot"><span>إسماعيل أحمد</span><button onclick="exitApp()">خروج</button></div>
 <div id="sheet" class="sheet"></div>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=8");});}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v=9",{updateViaCache:"none"});});}</script>
 </body>
 </html>
