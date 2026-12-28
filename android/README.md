@@ -54,6 +54,10 @@ The password reaches the build through the environment (`KEYSTORE_FILE`,
 file outside the repo (`KEYSTORE_PROPERTIES=/path/to/keystore.properties`).
 `app/build.gradle` reads it from there and refuses a release build without it.
 
+Backup: the keystore (base64) and its password are also stored as this repo's
+Actions secrets `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`, which is what the CI
+workflow reads.
+
 **Keep a backup of the keystore file.** Lose it and every future update has to
 be a fresh app: Play Store and Android both identify an app by its signing key.
 
