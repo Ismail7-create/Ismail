@@ -1,4 +1,4 @@
-const CACHE = "eng-v33-1";
+const CACHE = "eng-v34-1";
 const DICTCACHE = "eng-dict-v1";
 const META = "eng-meta-v1";
 const FILES = ["./english.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
@@ -17,7 +17,7 @@ self.addEventListener("fetch", function(e){
   var isDoc = (e.request.mode === "navigate") || /\.html(\?|$)/.test(e.request.url);
   if(isDoc){
     e.respondWith(
-      fetch(e.request).then(function(res){
+      fetch(e.request, {cache: "no-store"}).then(function(res){
         var copy = res.clone();
         caches.open(CACHE).then(function(c){ c.put("./english.html", copy); }).catch(function(){});
         return res;
