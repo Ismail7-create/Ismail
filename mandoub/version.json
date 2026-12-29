@@ -1,7 +1,7 @@
 {
-  "version": "1.2.12",
-  "build": 15,
-  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.2.12/Mandoub-1.2.12.apk",
+  "version": "1.3.0",
+  "build": 16,
+  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.3.0/Mandoub-1.3.0.apk",
   "notes": "لوجو جديد: الصندوق الأيزومترك في الأيقونة والشاشة الرئيسية وشاشة البداية والهيدر.",
   "items": [
     "اللوجو الجديد: الصندوق الأيزومترك بدل حرف M — أيقونة التطبيق بكل مقاساتها والأيقونة التكيفية",

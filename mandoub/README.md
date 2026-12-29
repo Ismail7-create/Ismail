@@ -122,6 +122,12 @@ signing key" --key username` gives a file holding base64; `base64 -d` it back to
 secrets `MANDOUB_KEYSTORE_BASE64` and `MANDOUB_KEYSTORE_PASSWORD` hold the same
 two values as a second copy.
 
+## Version numbering
+
+The last number only goes 0-9; after 9 the middle number goes up and the last
+restarts at 0: `1.3.0 → 1.3.9 → 1.4.0`. `versionCode` is a plain counter that
+goes up by one on every build, whatever the name is.
+
 ## Releasing
 
 ```bash
