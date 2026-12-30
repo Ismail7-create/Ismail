@@ -82,16 +82,17 @@
   step(function(){ out.push('== reading screen -> form =='); document.querySelector('[data-go="home"]').click(); tap('tab-add');
     setVal('ocr-waybill','100316112146'); setVal('ocr-amount','5005.05'); setVal('ocr-qty','1');
     setVal('ocr-customer','غاده رجب محمود محمد'); setVal('ocr-area','المقطم');
-    setVal('ocr-address','المقطم الهضبه الوسطى الحي الثاني'); setVal('ocr-notes','ممكن يجي لي يوم الاربعاء');
+    setVal('ocr-address','المقطم الهضبه الوسطى الحي الثاني');
     setVal('ocr-phone','01130522683'); setVal('ocr-phone2','01000000009');
     ok('no رقم الشحنة on reading screen', !$('ocr-shipment'));
+    ok('no ملاحظات البوليصة on reading screen', !$('ocr-notes'));
+    ok('no ملاحظات البوليصة in form', !$('f-bnotes'));
     ok('no رقم الشحنة in form', !$('f-shipment'));
     tap('ocr-use');
   });
   step(function(){ ok('form got waybill', $('f-waybill').value==='100316112146', $('f-waybill').value);
     ok('form got phone2', $('f-phone2').value==='01000000009', $('f-phone2').value);
     ok('form got address', $('f-address').value.indexOf('المقطم')===0, $('f-address').value);
-    ok('form got notes', $('f-bnotes').value==='ممكن يجي لي يوم الاربعاء', $('f-bnotes').value);
     tap('order-close');
   });
   step(function(){ out.push('== photo -> OCR -> sheet (the real path) ==');
@@ -104,7 +105,6 @@
     ok('ocr waybill', $('ocr-waybill').value==='100316112146', $('ocr-waybill').value);
     ok('ocr customer', $('ocr-customer').value==='غاده رجب محمود محمد', $('ocr-customer').value);
     ok('ocr address', ($('ocr-address').value||'').indexOf('المقطم')===0, $('ocr-address').value);
-    ok('ocr notes', ($('ocr-notes').value||'').indexOf('ممكن')===0, $('ocr-notes').value);
     tap('ocr-use');
   });
   step(function(){ ok('form filled from photo: waybill', $('f-waybill').value==='100316112146', $('f-waybill').value);
@@ -168,8 +168,8 @@
     ok('under the bar only the percentage', $('update-hint').textContent.trim() === '42%', $('update-hint').textContent);
     var b = $('update-download');
     ok('button says it is downloading', b.textContent.indexOf('جاري تنزيل التحديث') >= 0, b.textContent);
-    ok('percentage inside the button', b.textContent.indexOf('42%') >= 0, b.textContent);
-    ok('two lines inside the button', b.querySelectorAll('span').length === 2, String(b.querySelectorAll('span').length));
+    ok('no percentage inside the button', b.textContent.indexOf('%') < 0, b.textContent);
+    ok('button is plain text', b.querySelectorAll('span').length === 0, String(b.querySelectorAll('span').length));
     ok('bar filled to 42', $('update-bar-fill').style.width === '42%', $('update-bar-fill').style.width);
   });
   step(function(){ out.push('== navigation =='); tap('prev-day'); tap('next-day'); tap('prev-month'); tap('next-month'); tap('check-update');

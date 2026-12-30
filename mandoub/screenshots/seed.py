@@ -201,7 +201,6 @@ SEED = """(function(){
         document.getElementById('f-address').value = 'النقاهي الهضبة الوسطى الحي الثاني طلعت السلايب';
         document.getElementById('f-deliveredBy').value = 'محمد حميد صالح عبدالله';
         document.getElementById('f-leader').value = '01096033';
-        document.getElementById('f-bnotes').value = 'ممكن يجي لي يوم الاربعاء';
         var m = document.getElementById('more-box');
         if (m) m.open = true;
       }, 150);

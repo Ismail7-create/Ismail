@@ -186,11 +186,13 @@ final class Ocr {
                 // the carton count read from its own column beats the flow's
                 // single-digit guess
                 if (layout.cells != null) {
-                    String c = layout.cells.get(Col.COUNT.title);
-                    if (c != null && !c.trim().isEmpty()) {
-                        String clean = SheetParser.clean(SheetParser.COUNT, c);
-                        if (clean != null) f.cartons = clean;
-                    }
+                    // numbers are read best from their own column: a digit
+                    // whitelist on that slice beats the whole-row text
+                    takeCell(layout, Col.WAYBILL, SheetParser.WAYBILL, f);
+                    takeCell(layout, Col.VALUE, SheetParser.VALUE, f);
+                    takeCell(layout, Col.COUNT, SheetParser.COUNT, f);
+                    takeCell(layout, Col.PHONE, SheetParser.PHONE, f);
+                    takeCell(layout, Col.PHONE, SheetParser.PHONE2, f);
                 }
             } else {
                 pick(araWords, engWords, f);
@@ -259,6 +261,8 @@ final class Ocr {
     private static Bitmap prepare(Bitmap src) {
         int w = src.getWidth(), h = src.getHeight();
         float scale = TARGET_WIDTH / (float) w;
+        // a one-row crop is short: give the small printed digits more pixels
+        if (h * scale < 260f) scale = Math.max(scale, 260f / Math.max(1, h));
         if (scale < 1f) scale = 1f;
         if (scale > MAX_UPSCALE) scale = MAX_UPSCALE;
         int dw = Math.max(1, Math.round(w * scale));
@@ -887,7 +891,7 @@ final class Ocr {
                         || col == Col.COUNT || col == Col.PHONE;
                 String text = cellText(page, left, top, right, bottom,
                         !numeric, numeric ? (col == Col.VALUE ? DIGITS_DOT : DIGITS) : null,
-                        multi && !numeric);
+                        multi && (!numeric || col == Col.PHONE));
                 // the words of the same column, in case the cell came back empty
                 if (text.trim().isEmpty()) {
                     List<Word> in = new ArrayList<>();
@@ -1100,6 +1104,24 @@ final class Ocr {
         if ((v = m.get(SheetParser.PHONE)) != null && f.phone.isEmpty()) f.phone = v;
         if ((v = m.get(SheetParser.PHONE2)) != null && f.phone2.isEmpty()) f.phone2 = v;
         if ((v = m.get(SheetParser.NOTES)) != null && f.notes.isEmpty()) f.notes = v;
+    }
+
+    /** Takes a number from its own column read, when that read has one. */
+    private static void takeCell(Layout layout, Col col, String key, Fields f) {
+        String raw = layout.cells.get(col.title);
+        if (raw == null || raw.trim().isEmpty()) return;
+        String clean = SheetParser.clean(key, raw);
+        if (clean == null) return;
+        if (SheetParser.WAYBILL.equals(key)) f.waybill = clean;
+        else if (SheetParser.VALUE.equals(key)) f.amount = clean;
+        else if (SheetParser.COUNT.equals(key)) f.cartons = clean;
+        else if (SheetParser.PHONE.equals(key)) f.phone = clean;
+        else if (SheetParser.PHONE2.equals(key)) {
+            // the phone cell often carries two numbers on two lines
+            String[] parts = clean.split(" / ");
+            if (parts.length > 1) { f.phone = parts[0]; f.phone2 = parts[1]; }
+            else if (f.phone2.isEmpty() && !clean.equals(f.phone)) f.phone2 = clean;
+        }
     }
 
     /** Whether a word could plausibly belong to this column at all. */

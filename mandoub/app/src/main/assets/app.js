@@ -7,10 +7,17 @@
   var STORE = 'mandoub.v1';
   /* ترقيم الإصدارات: الرقم الأخير من 0 لـ9 وبس، وبعد 9 يزيد اللي قبله ويبدأ من 0
      مثال: 1.3.0 ← 1.3.9 ← 1.4.0. الـ BUILD (versionCode) بيزيد واحد كل بناء. */
-  var VERSION = '1.4.0';
-  var BUILD = 26;
+  var VERSION = '1.4.1';
+  var BUILD = 27;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.4.1', d: '30 ديسمبر 2026', items: [
+      'الأرقام بتتقرا من عمودها هي بمحرك الأرقام، فقيمة المستند مابتنقصش رقم',
+      'الصورة بتتكبر أكتر قبل القراءة عشان الأرقام الصغيرة تتقري صح',
+      'التليفون التاني بيتقرا من الخانة اللي فيها رقمين وبيتملا لوحده',
+      'شلت خانة «ملاحظات البوليصة» من شاشة القراءة ومن الفورم',
+      'زرار التحديث بقى «جاري تنزيل التحديث» بس، والنسبة تحت الشريط'
+    ]},
     { v: '1.4.0', d: '30 ديسمبر 2026', items: [
       'عدد الكراتين بقى رقم واحد من خانته: لو الأرقام اتلزقت مع بعض بناخد أول رقم، ولو قراءة العمود طلعت رقم بنستخدمه هو',
       'اسم الخانة «عدد الكراتين» زي الورقة'
@@ -795,12 +802,11 @@
     $('f-area').value = draft.area || '';
     $('f-address').value = draft.address || '';
     $('f-leader').value = draft.leader || '';
-    $('f-bnotes').value = draft.bnotes || '';
     $('f-deliveredBy').value = draft.deliveredBy || '';
     var more = $('more-box');
     if (more) {
       more.open = !!(draft.qty || draft.area || draft.address
-        || draft.deliveredBy || draft.leader || draft.bnotes);
+        || draft.deliveredBy || draft.leader);
     }
     amt = draft.amount ? String(draft.amount) : '';
     paintAmount();
@@ -921,7 +927,7 @@
       address: $('f-address').value.trim(),
       deliveredBy: $('f-deliveredBy').value.trim(),
       leader: $('f-leader').value.trim(),
-      bnotes: $('f-bnotes').value.trim(),
+      bnotes: (draft && draft.bnotes) || '',
       customer: $('f-customer').value.trim(),
       phone: $('f-phone').value.trim(),
       phone2: $('f-phone2').value.trim(),
@@ -1069,7 +1075,6 @@
     set('ocr-area', f.area);
     set('ocr-address', f.address);
     set('ocr-deliveredBy', draft && draft.deliveredBy ? draft.deliveredBy : '');
-    set('ocr-notes', f.notes);
     // quick picks for «اسم اللي سلّم»: the names printed on the sheet
     var who = $('ocr-who');
     if (who) {
@@ -1132,12 +1137,11 @@
     setIf('f-area', $('ocr-area').value.trim());
     setIf('f-address', $('ocr-address').value.trim());
     setIf('f-deliveredBy', $('ocr-deliveredBy').value.trim());
-    setIf('f-bnotes', $('ocr-notes').value.trim());
     var am = $('ocr-amount').value.trim().replace(/,/g, '');
     if (am && Number(am) > 0) { amt = String(Number(am)); paintAmount(); }
     var more = $('more-box');
     if (more && ($('f-area').value || $('f-address').value
-      || $('f-deliveredBy').value || $('f-bnotes').value)) {
+      || $('f-deliveredBy').value)) {
       more.open = true;
     }
     closeSheet('ocr-sheet');
@@ -1353,8 +1357,7 @@
     b.hidden = false;
     b.disabled = false;
     if (upState === 'downloading') {
-      b.innerHTML = '<span class="upd-btn-line">جاري تنزيل التحديث</span>'
-        + '<span class="upd-btn-pct">' + upPct + '%</span>';
+      b.textContent = 'جاري تنزيل التحديث';
       b.disabled = true;
     } else if (upState === 'ready') {
       b.textContent = 'ثبّت النسخة الجديدة';
