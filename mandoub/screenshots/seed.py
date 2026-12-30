@@ -95,6 +95,11 @@ SEED = """(function(){
     deletePhoto: function(){},
     // the stand-in reading of the demo strip: the new cell-by-cell shape
     ocr: function(name, tok){
+      if (window.__ocrOverride) {
+        var r = window.__ocrOverride;
+        setTimeout(function(){ window.MandoubPhoto.onOcr(tok, r); }, 20);
+        return;
+      }
       setTimeout(function(){
         window.MandoubPhoto.onOcr(tok, {ok:true, found:true, layout:'columns',
           cols:'بوليصة الشحن|قيمة المستند|عدد الكراتين|الإسم|المنطقة|العنوان|التليفون|ملاحظات البوليصة',

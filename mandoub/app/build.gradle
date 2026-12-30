@@ -43,8 +43,8 @@ android {
         minSdk 21
         targetSdk 34
         // Keep in step with the version line in assets/index.html (about card).
-        versionCode 35
-        versionName '1.4.9'
+        versionCode 36
+        versionName '1.5.0'
         // The OCR engine ships native code. Phones are ARM; the x86 copies
         // would only bloat the APK.
         ndk {
@@ -83,6 +83,9 @@ android {
 }
 
 dependencies {
+    // ML Kit pulls an older kotlin-stdlib-jdk8; the BOM keeps one stdlib so the
+    // two do not ship the same class twice.
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
     implementation 'androidx.webkit:webkit:1.11.0'
     // FileProvider, so the camera app can hand the photo back to us without any
     // storage permission.
@@ -95,4 +98,10 @@ dependencies {
     // Offline OCR of one printed line (Tesseract 5 + Leptonica). The two
     // language models travel inside the APK as assets; nothing is downloaded.
     implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0'
+    // Google's on-device text recogniser for the numbers. Its Latin model is
+    // bundled in the APK and runs offline; it reads printed digits far better
+    // than Tesseract on a photographed sheet, and it returns the box of every
+    // word, which is what the cell geometry needs. It has no Arabic model, so
+    // the Arabic cells still go through Tesseract.
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
 }

@@ -7,10 +7,16 @@
   var STORE = 'mandoub.v1';
   /* ترقيم الإصدارات: الرقم الأخير من 0 لـ9 وبس، وبعد 9 يزيد اللي قبله ويبدأ من 0
      مثال: 1.3.0 ← 1.3.9 ← 1.4.0. الـ BUILD (versionCode) بيزيد واحد كل بناء. */
-  var VERSION = '1.4.9';
-  var BUILD = 35;
+  var VERSION = '1.5.0';
+  var BUILD = 36;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.5.0', d: '30 ديسمبر 2026', items: [
+      'الأرقام (البوليصة والقيمة والعدد والتليفون) بقت بتتقرا بمحرك جوجل اللي جوه التطبيق — أدق بكتير في الأرقام المطبوعة',
+      'أي خانة ماتعديش قاعدتها بتتعلم أحمر و«استخدم القيم دي» بتوقف لحد ما تصلّحها — مفيش رقم غلط بيتحفظ وهو ساكت',
+      'المنطقة مابقتش تقبل كلمة من الشارع (شارع/عقار/قطعه) — دي كانت بتتلزق في المنطقة والاسم',
+      'دوس على سطر «الإصدار» في «عن التطبيق» ينسخلك آخر قراءة كاملة (للدعم)'
+    ]},
     { v: '1.4.9', d: '30 ديسمبر 2026', items: [
       'القارئ بيقص الورقة الأول: أي حاجة برة الورقة (الترابيزة أو الإيد أو الضلمة) مابتتحسبش، وده اللي كان بيقص آخر أرقام البوليصة',
       'أعمدة البوليصة والقيمة والعدد بقت متثبتة على الأرقام نفسها مش على تخمين عرض الخانة',
@@ -1188,9 +1194,11 @@
     var unsureMap = { waybill: 'ocr-waybill', amount: 'ocr-amount', cartons: 'ocr-qty',
       phone: 'ocr-phone', phone2: 'ocr-phone2' };
     var unsure = (f && f.unsure) || [];
+    var bad = (f && f.bad) || [];
     Object.keys(unsureMap).forEach(function (k) {
       var el = $(unsureMap[k]);
       if (el) el.classList.toggle('unsure', unsure.indexOf(k) >= 0);
+      if (el) el.classList.toggle('bad', bad.indexOf(k) >= 0);
     });
     // quick picks for «اسم اللي سلّم»: the names printed on the sheet
     var who = $('ocr-who');
@@ -1245,6 +1253,18 @@
   }
 
   function applyOcr() {
+    // A cell that failed its rule is red until the rep fixes it: the numbers
+    // are not carried into the order behind his back.
+    var red = ['ocr-waybill', 'ocr-amount', 'ocr-qty', 'ocr-phone', 'ocr-phone2']
+      .filter(function (id) { var el = $(id); return el && el.classList.contains('bad'); });
+    if (red.length) {
+      var names = { 'ocr-waybill': 'البوليصة', 'ocr-amount': 'القيمة', 'ocr-qty': 'العدد',
+        'ocr-phone': 'التليفون', 'ocr-phone2': 'التليفون التاني' };
+      toast('راجع ' + red.map(function (id) { return names[id]; }).join(' و')
+        + ' الأول — متعلّمة بالأحمر');
+      $(red[0]).focus();
+      return;
+    }
     var setIf = function (id, v) { if (v) $(id).value = v; };
     setIf('f-waybill', $('ocr-waybill').value.trim());
     setIf('f-customer', $('ocr-customer').value.trim());
@@ -1331,6 +1351,7 @@
       if (!res || !res.ok) { setReading('مش عرفت أقرا الصورة — اكتب بإيدك', false); return; }
       if (!res.found) { setReading('مفيش حاجة واضحة في الصورة — اكتب بإيدك', false); return; }
       setReading('القراءة جاهزة — راجعها', false);
+      try { localStorage.setItem('mandoub.lastocr', JSON.stringify(res)); } catch (e) {}
       openOcr(res);
     },
     onResult: function (token, name, error) {
@@ -1684,7 +1705,10 @@
     });
     ['ocr-waybill', 'ocr-amount', 'ocr-qty', 'ocr-phone', 'ocr-phone2'].forEach(function (id) {
       var el = $(id);
-      if (el) el.addEventListener('input', function () { el.classList.remove('unsure'); });
+      if (el) el.addEventListener('input', function () {
+        el.classList.remove('unsure');
+        el.classList.remove('bad');
+      });
     });
     // tabs
     Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function (b) {
@@ -1756,6 +1780,22 @@
     on('ocr-close', 'click', function () { closeSheet('ocr-sheet'); });
     on('ocr-skip', 'click', function () { closeSheet('ocr-sheet'); });
     on('ocr-use', 'click', applyOcr);
+    // دوس على سطر الإصدار تنسخ آخر قراءة (للدعم فقط)
+    on('about-version-line', 'click', function () {
+      var raw = '';
+      try { raw = localStorage.getItem('mandoub.lastocr') || ''; } catch (e) {}
+      if (!raw) { toast('مفيش قراءة محفوظة'); return; }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(raw);
+        } else {
+          var t = document.createElement('textarea');
+          t.value = raw; document.body.appendChild(t); t.select();
+          document.execCommand('copy'); document.body.removeChild(t);
+        }
+        toast('آخر قراءة اتنسخت');
+      } catch (e) { toast('مش عرفت أنسخ'); }
+    });
     on('ocr-raw-toggle', 'click', function () {
       var raw = $('ocr-raw');
       raw.hidden = !raw.hidden;

@@ -261,6 +261,30 @@
     ok('the draft is not saved as an order', window.Mandoub.state().orders.length === 111,
       String(window.Mandoub.state().orders.length));
   });
+  step(function(){ out.push('== a number that fails its rule is red and holds the save ==');
+    window.__ocrOverride = {ok:true, found:true, layout:'columns', rows:13,
+      fields:{waybill:'16112107', amount:'1512.90', cartons:'7',
+        name:'كريم مدوح عبدالمحسن', area:'المقطم', address:'المقطم شارع 9 قطعه 7967',
+        phone:'01224669677', phone2:'01224669677', unsure:[], bad:['waybill','cartons']},
+      conf:{}, waybill:'16112107', amount:'1512.90', name:'كريم مدوح', phone:'01224669677'};
+    document.querySelector('[data-go="home"]').click(); tap('tab-add');
+    window.Mandoub.photo('demo.jpg'); tap('photo-read');
+  });
+  step(function(){
+    ok('the bad waybill is marked red', $('ocr-waybill').classList.contains('bad'));
+    ok('the bad count is marked red', $('ocr-qty').classList.contains('bad'));
+    ok('the good amount is not red', !$('ocr-amount').classList.contains('bad'));
+    tap('ocr-use');
+    ok('the save is held while a cell is red', vis('ocr-sheet'));
+    setVal('ocr-waybill', '100316112107');
+    setVal('ocr-qty', '1');
+    ok('fixing the cell clears the red', !$('ocr-waybill').classList.contains('bad'));
+    tap('ocr-use');
+    ok('now the values go through', !vis('ocr-sheet'));
+    ok('and the fixed waybill is the one used', $('f-waybill').value === '100316112107', $('f-waybill').value);
+    tap('order-close');
+    window.__ocrOverride = null;
+  });
   step(function(){ out.push('== the word is «نقدي» ==');
     ok('the payment button reads نقدي', document.querySelector('[data-pay="cash"]').textContent.trim() === 'نقدي',
       document.querySelector('[data-pay="cash"]').textContent);

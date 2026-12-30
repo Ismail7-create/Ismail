@@ -218,6 +218,28 @@ final class Ocr {
                 pick(araWords, engWords, f);
             }
 
+            // the numbers again, this time from Google's recogniser
+            List<Word> mlWords = MlKitText.read(page);
+            if (!mlWords.isEmpty()) {
+                applyNumbers(mlWords, araWords, f);
+                // the words and their boxes go back with the reading: one
+                // capture from the phone is enough to replay the whole parse
+                // on a computer, where the geometry can be fixed and tested
+                org.json.JSONArray mw = new org.json.JSONArray();
+                for (Word w : mlWords) {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("t", w.text);
+                    o.put("x", w.left);
+                    o.put("y", w.top);
+                    o.put("w", w.right - w.left);
+                    o.put("h", w.bottom - w.top);
+                    o.put("c", Math.round(w.conf));
+                    mw.put(o);
+                }
+                out.put("mlwords", mw);
+            }
+            checkShapes(f);
+
             JSONObject fields = new JSONObject();
             fields.put("waybill", f.waybill);
             fields.put("shipment", f.shipment);
@@ -232,6 +254,9 @@ final class Ocr {
             org.json.JSONArray unsure = new org.json.JSONArray();
             for (String k : f.unsure) unsure.put(k);
             fields.put("unsure", unsure);
+            org.json.JSONArray bad = new org.json.JSONArray();
+            for (String k : f.bad) bad.put(k);
+            fields.put("bad", bad);
             fields.put("rep", f.rep);
             fields.put("driver", f.driver);
             fields.put("date", f.date);
@@ -274,6 +299,131 @@ final class Ocr {
             }
         }
         return out;
+    }
+
+
+    /* ==================== the numbers, from ML Kit ==================== */
+
+    /**
+     * The numeric columns, read by ML Kit and placed with its own word boxes.
+     *
+     * ML Kit has no Arabic model, so this only ever touches the numbers. Every
+     * value has to pass its own shape: بوليصة exactly twelve digits, قيمة a
+     * two-decimal number, عدد one or two digits, a phone eleven digits starting
+     * 01. One that does not pass is kept as the best guess and marked bad, so
+     * the rep sees it in red and fixes it — it is never quietly saved.
+     */
+    private static void applyNumbers(List<Word> ml, List<Word> arabic, Fields f) {
+        if (ml.isEmpty()) return;
+        List<List<Word>> lines = groupLines(ml);
+        if (lines.isEmpty()) return;
+
+        // the customer row: the line that carries a twelve-digit number
+        List<Word> row = null;
+        int bestScore = -1;
+        for (List<Word> line : lines) {
+            int score = 0;
+            for (Word w : line) {
+                String d = digitsOnly(w.text);
+                if (d.length() == 12) score += 100;
+                else if (d.length() >= 6) score += 8;
+                else score += d.length();
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                row = line;
+            }
+        }
+        if (row == null) return;
+
+        List<Word> rtl = new ArrayList<>(row);
+        java.util.Collections.sort(rtl, new java.util.Comparator<Word>() {
+            @Override
+            public int compare(Word a, Word b) {
+                return Float.compare(b.right, a.right);
+            }
+        });
+
+        int wayAt = -1;
+        for (int i = 0; i < rtl.size(); i++) {
+            String d = digitsOnly(rtl.get(i).text);
+            if (d.length() == 12 && rtl.get(i).text.replaceAll("[^0-9]", "").length() == 12) {
+                f.waybill = d;
+                f.cWaybill = rtl.get(i).conf;
+                wayAt = i;
+                break;
+            }
+        }
+        if (wayAt >= 0) {
+            for (int i = wayAt + 1; i < rtl.size(); i++) {
+                String m = SheetParser.moneyFrom(rtl.get(i).text);
+                if (m != null) {
+                    f.amount = m;
+                    f.cAmount = rtl.get(i).conf;
+                    break;
+                }
+            }
+            for (int i = wayAt + 1; i < rtl.size(); i++) {
+                String d = digitsOnly(rtl.get(i).text);
+                if (d.length() >= 1 && d.length() <= 2 && rtl.get(i).text.length() <= 3) {
+                    f.cartons = d;
+                    f.cCartons = rtl.get(i).conf;
+                    break;
+                }
+            }
+        } else {
+            // no twelve-digit read: keep the longest number, and say so
+            String longest = "";
+            for (Word w : rtl) {
+                String d = digitsOnly(w.text);
+                if (d.length() > longest.length() && d.length() >= 8 && d.length() <= 14) longest = d;
+            }
+            if (!longest.isEmpty()) f.waybill = longest;
+        }
+
+        // the phones: eleven digits starting 01, and never one printed inside
+        // the address — an address word sits beside it, a phone cell does not
+        List<String> phones = new ArrayList<>();
+        for (List<Word> line : lines) {
+            for (Word w : line) {
+                String d = digitsOnly(w.text);
+                if (d.length() != 11 || !d.startsWith("01")) continue;
+                if (insideArabic(w, arabic)) continue;
+                if (!phones.contains(d) && phones.size() < 2) phones.add(d);
+            }
+        }
+        if (!phones.isEmpty()) {
+            f.phone = phones.get(0);
+            f.cPhone = 90;
+        }
+        if (phones.size() > 1) f.phone2 = phones.get(1);
+    }
+
+    /** True when an Arabic word of the sheet sits around this box. */
+    private static boolean insideArabic(Word w, List<Word> arabic) {
+        for (Word a : arabic) {
+            if (!AR.matcher(a.text).find()) continue;
+            int ox = Math.min(w.right, a.right) - Math.max(w.left, a.left);
+            int oy = Math.min(w.bottom, a.bottom) - Math.max(w.top, a.top);
+            if (ox > 0 && oy > 0) {
+                int overlap = ox * oy;
+                int area = Math.max(1, (w.right - w.left) * (w.bottom - w.top));
+                if (overlap * 2 > area) return true;
+            }
+        }
+        return false;
+    }
+
+    /** Marks every field that does not pass its own shape. */
+    private static void checkShapes(Fields f) {
+        if (!f.waybill.isEmpty() && !SheetParser.validWaybill(f.waybill)) f.bad.add("waybill");
+        if (f.waybill.isEmpty()) f.bad.add("waybill");
+        if (!f.amount.isEmpty() && !SheetParser.validValue(f.amount)) f.bad.add("amount");
+        if (f.amount.isEmpty()) f.bad.add("amount");
+        if (!f.cartons.isEmpty() && !SheetParser.validCount(f.cartons)) f.bad.add("cartons");
+        if (!f.cartons.isEmpty() && !"1".equals(f.cartons)) f.bad.add("cartons");
+        if (!f.phone.isEmpty() && !SheetParser.validPhone(f.phone)) f.bad.add("phone");
+        if (!f.phone2.isEmpty() && !SheetParser.validPhone(f.phone2)) f.bad.add("phone2");
     }
 
     private static void putConf(JSONObject o, String key, float v) throws Exception {
@@ -478,7 +628,7 @@ final class Ocr {
 
     /* ==================== reading ==================== */
 
-    private static final class Word {
+    static final class Word {
         final String text;
         final float conf;
         final int left;
@@ -690,6 +840,7 @@ final class Ocr {
         String area = "", address = "", phone = "", phone2 = "", notes = "", date = "";
         String rep = "", driver = "", totalNet = "", totalBills = "", totalParcels = "";
         final java.util.Set<String> unsure = new java.util.HashSet<>();
+        final java.util.Set<String> bad = new java.util.HashSet<>();
         float cWaybill = -1, cShipment = -1, cAmount = -1, cCartons = -1, cName = -1;
         float cArea = -1, cAddress = -1, cPhone = -1, cNotes = -1, cRep = -1, cDriver = -1;
 

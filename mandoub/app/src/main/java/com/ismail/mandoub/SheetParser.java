@@ -402,12 +402,25 @@ final class SheetParser {
         return s;
     }
 
+    /** Words that belong to an address, never to the area column. */
+    private static final java.util.Set<String> STREET = new java.util.HashSet<>(
+            java.util.Arrays.asList(
+                    "شارع", "ش", "عقار", "قطعه", "قطعة", "بلوك", "عماره", "عمارة", "شقه", "شقة",
+                    "دور", "الدور", "بجوار", "امام", "أمام", "خلف", "مدخل", "حي", "الحى", "الحي",
+                    "ميدان", "تقاطع", "ناصيه", "ناصية", "برج", "فيلا", "عزبه", "كوبرى", "كوبري",
+                    "محطه", "محطة", "خلفي", "الطابق", "طابق", "رقم", "قطعة"));
+
     private static String areaOf(String t) {
         String s = t.replaceAll("\\s+", " ").trim();
         if (s.isEmpty()) return null;
         // the form prints its own title inside this column on every line
         if (normalise(s).contains("منطقه")) return null;
         if (s.length() > 24) return null;
+        // a street word in the area cell is an address that slipped a column
+        // to the right; the area is a place name, not part of a street
+        for (String part : s.split(" ")) {
+            if (STREET.contains(normalise(part))) return null;
+        }
         return s;
     }
 
