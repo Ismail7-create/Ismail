@@ -7,10 +7,13 @@
   var STORE = 'mandoub.v1';
   /* ترقيم الإصدارات: الرقم الأخير من 0 لـ9 وبس، وبعد 9 يزيد اللي قبله ويبدأ من 0
      مثال: 1.3.0 ← 1.3.9 ← 1.4.0. الـ BUILD (versionCode) بيزيد واحد كل بناء. */
-  var VERSION = '1.4.5';
-  var BUILD = 31;
+  var VERSION = '1.4.6';
+  var BUILD = 32;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.4.6', d: '30 ديسمبر 2026', items: [
+      'رقم الفون ورقم الفون التاني: ١١ رقم بالظبط ويبدأ بـ٠١ — في القراءة وفي الكتابة، ومش بيحفظ رقم ناقص'
+    ]},
     { v: '1.4.5', d: '30 ديسمبر 2026', items: [
       'كل رقم بيتقرا ٦ مرات (٣ تكبيرات × عادي وأبيض وأسود) والقراءة اللي تتفق عليها الأغلبية هي اللي بتتحفظ',
       'القراءة الناقصة اللي ناقصها رقم بتخسر قدام القراءة الكاملة',
@@ -941,7 +944,13 @@
     sw.setAttribute('aria-checked', v ? 'true' : 'false');
     $('delivered-note').textContent = v ? 'الأوردر اتحصّل واتسلّم للعميل' : 'لسه مااتسلّمش — مش هيتحسب في التحصيل';
   }
+  function phoneOk(v) { return /^01[0-9]{9}$/.test(String(v || '').trim()); }
+
   function saveOrder() {
+    // the mobile is always 11 digits starting 01
+    var p1 = $('f-phone').value.trim(), p2 = $('f-phone2').value.trim();
+    if (p1 && !phoneOk(p1)) { toast('رقم الفون لازم ١١ رقم ويبدأ بـ٠١'); $('f-phone').focus(); return; }
+    if (p2 && !phoneOk(p2)) { toast('رقم الفون التاني لازم ١١ رقم ويبدأ بـ٠١'); $('f-phone2').focus(); return; }
     var amount = round2(num(amt, 0));
     if (!(amount > 0)) { toast('اكتب المبلغ الأول'); return; }
     var cash = 0, fawry = 0;
@@ -1596,6 +1605,15 @@
 
   /* ---------------- wiring ---------------- */
   function wire() {
+    ['f-phone', 'f-phone2'].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      el.setAttribute('maxlength', '11');
+      el.addEventListener('input', function () {
+        var v = el.value.replace(/[^0-9]/g, '').slice(0, 11);
+        if (v !== el.value) el.value = v;
+      });
+    });
     ['ocr-waybill', 'ocr-amount', 'ocr-qty', 'ocr-phone', 'ocr-phone2'].forEach(function (id) {
       var el = $(id);
       if (el) el.addEventListener('input', function () { el.classList.remove('unsure'); });

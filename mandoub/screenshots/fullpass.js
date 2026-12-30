@@ -211,6 +211,28 @@
     ok('the waybill is not next to the badges', !row.querySelector('.row-top .badge'), String(row.querySelectorAll('.row-top .badge').length));
     ok('no رقم الليدر in the form', !document.getElementById('f-leader'));
   });
+  step(function(){ out.push('== the mobile is exactly 11 digits ==');
+    document.querySelector('[data-go="home"]').click();
+    var before = window.Mandoub.state().orders.length;
+    tap('tab-add');
+    setVal('f-waybill', '900222'); setVal('f-customer', 'عميل فون');
+    setVal('f-phone', '0100751089');          // ten digits
+    press('#keypad', ['1', '0', '0']);
+    tap('order-save');
+    ok('a ten-digit number does not save', window.Mandoub.state().orders.length === before,
+      String(window.Mandoub.state().orders.length));
+    setVal('f-phone', '02007510897');         // eleven digits, wrong start
+    tap('order-save');
+    ok('a number not starting 01 does not save', window.Mandoub.state().orders.length === before,
+      String(window.Mandoub.state().orders.length));
+    setVal('f-phone', '01007510897');
+    setVal('f-phone2', '0100751089777');      // too long, the box trims it
+    ok('the box trims to 11', $('f-phone2').value.length === 11, $('f-phone2').value);
+    setVal('f-phone', '01007510897');
+    tap('order-save');
+    ok('a proper number saves', window.Mandoub.state().orders.length === before + 1,
+      String(window.Mandoub.state().orders.length));
+  });
   step(function(){ out.push('== navigation =='); tap('prev-day'); tap('next-day'); tap('prev-month'); tap('next-month'); tap('check-update');
     ok('still alive after nav + update check', !!window.Mandoub);
   });

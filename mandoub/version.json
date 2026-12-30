@@ -1,12 +1,9 @@
 {
-  "version": "1.4.5",
-  "build": 31,
-  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.4.5/Mandoub-1.4.5.apk",
-  "notes": "كل رقم بيتقرا ٦ مرات والقراءة اللي تتفق عليها الأغلبية هي اللي تتحفظ. وكرت الأوردر اتظبط، ورقم الليدر اتشال.",
+  "version": "1.4.6",
+  "build": 32,
+  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.4.6/Mandoub-1.4.6.apk",
+  "notes": "رقم الفون ١١ رقم بالظبط ويبدأ بـ٠١ — في القراءة وفي الكتابة.",
   "items": [
-    "قراءة كل رقم ٦ مرات وتصويت",
-    "القراءة الناقصة بتخسر",
-    "كرت الأوردر اتظبط",
-    "رقم الليدر اتشال"
+    "تحقق من رقم الفون ١١ رقم"
   ]
 }
