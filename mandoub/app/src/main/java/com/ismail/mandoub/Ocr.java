@@ -8,6 +8,7 @@ import android.graphics.Canvas;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
+import android.graphics.Rect;
 
 import com.googlecode.tesseract.android.ResultIterator;
 import com.googlecode.tesseract.android.TessBaseAPI;
@@ -36,23 +37,25 @@ import java.util.regex.Pattern;
  * (assets/tessdata/ara.traineddata and eng.traineddata), are copied into the
  * app's private folder once, and are used offline.
  *
- * The sheet is a printed table with fixed columns, so the reader works the way
- * a person does:
- *   1. find the header row («بوليصة الشحن، قيمة المستند، الاسم، المنطقة، العنوان،
- *      التليفون، ملاحظات البوليصة، رقم الليدر»),
- *   2. cut the picture into those columns at the header's own positions,
- *   3. read each cell on its own, with the model that suits it — numbers from
- *      the English model, names and addresses from the Arabic one.
+ * The sheet is a printed table, so the reader works the way a person does:
+ *   1. find the printed column rules in the picture itself (the lines between
+ *      the cells — not where the header words happen to sit, because a wide
+ *      column's words drift away from its own cell),
+ *   2. find the header row and name each column from its own label,
+ *   3. take the first customer line under the header,
+ *   4. cut that line into cells and read each cell on its own: numbers with the
+ *      English model and a digits-only whitelist, names and addresses with the
+ *      Arabic model.
  *
- * Reading cell by cell is what stops the mix-up: a phone number can no longer
- * land in the waybill box, because the waybill box only ever sees the waybill
- * column.
+ * Reading cell by cell is what stops the mix-up: the waybill box only ever
+ * sees the waybill cell, so a phone number can no longer land in it, and a
+ * long address can no longer spill into the area column.
  *
- * When no header row is found (a picture of one line only, or a bad angle) it
- * falls back to the older whole-text reading, so nothing gets worse than 1.3.0.
- * A field is filled only when the reading is clear; a doubtful field stays
- * empty for the rep to type, because a wrong waybill costs more than an empty
- * one.
+ * When no table can be found (a picture of one line only, or a bad angle) it
+ * falls back to the older whole-text reading, so nothing gets worse than
+ * before. A field is filled only when the reading is clear; a doubtful field
+ * stays empty for the rep to type, because a wrong waybill costs more than an
+ * empty one.
  */
 final class Ocr {
 
@@ -66,7 +69,11 @@ final class Ocr {
     private static final float MAX_UPSCALE = 3f;
 
     private static final int PSM_SINGLE_BLOCK = 6;
+    private static final int PSM_SINGLE_LINE = 7;
     private static final int PSM_SPARSE = 11;
+
+    private static final String DIGITS = "0123456789";
+    private static final String DIGITS_DOT = "0123456789.,";
 
     private static final Object LOCK = new Object();
     private static TessBaseAPI ara;
@@ -159,16 +166,16 @@ final class Ocr {
             Bitmap page = prepare(src);
             if (page != src) src.recycle();
 
-            List<Word> araWords = arabicPass(page);
-            List<Word> engWords = englishPass(page);
-            page.recycle();
-
             Fields f = new Fields();
-            Layout layout = Layout.read(araWords, engWords);
+            Grid grid = Grid.detect(page);
+            List<Word> araWords = pass(page, true, PSM_SINGLE_BLOCK);
+            Layout layout = Layout.build(page, grid, araWords);
+            int rows = 0;
             if (layout != null) {
-                layout.fill(f);
+                rows = layout.fill(f, page);
             } else {
-                // no header row in this picture: read the whole thing, as 1.3.0 did
+                // no table in this picture: read the whole thing as text
+                List<Word> engWords = pass(page, false, PSM_SINGLE_BLOCK);
                 pick(araWords, engWords, f);
             }
 
@@ -176,33 +183,33 @@ final class Ocr {
             fields.put("waybill", f.waybill);
             fields.put("shipment", f.shipment);
             fields.put("amount", f.amount);
-            fields.put("qty", f.qty);
+            fields.put("cartons", f.cartons);
             fields.put("name", f.name);
-            fields.put("recipient", f.recipient);
             fields.put("area", f.area);
             fields.put("address", f.address);
             fields.put("phone", f.phone);
             fields.put("leader", f.leader);
             fields.put("notes", f.notes);
+            fields.put("deliveredBy", f.deliveredBy);
             fields.put("date", f.date);
-            fields.put("courier", f.courier);
 
             JSONObject conf = new JSONObject();
             putConf(conf, "waybill", f.cWaybill);
             putConf(conf, "shipment", f.cShipment);
             putConf(conf, "amount", f.cAmount);
-            putConf(conf, "qty", f.cQty);
+            putConf(conf, "cartons", f.cCartons);
             putConf(conf, "name", f.cName);
-            putConf(conf, "recipient", f.cRecipient);
             putConf(conf, "area", f.cArea);
             putConf(conf, "address", f.cAddress);
             putConf(conf, "phone", f.cPhone);
             putConf(conf, "leader", f.cLeader);
             putConf(conf, "notes", f.cNotes);
+            putConf(conf, "deliveredBy", f.cDeliveredBy);
 
             out.put("ok", true);
             out.put("layout", layout != null ? "columns" : "text");
             out.put("cols", layout != null ? layout.describe() : "");
+            out.put("rows", rows);
             out.put("fields", fields);
             out.put("conf", conf);
             // the four the order sheet shows first, kept at the top for old code
@@ -285,6 +292,97 @@ final class Ocr {
         return gray;
     }
 
+    /* ==================== the printed grid ==================== */
+
+    /**
+     * The table's own lines: the x of each vertical rule and the y of each
+     * horizontal one, in the prepared picture's pixels. Found from the ink
+     * itself, so it holds up on a wide sheet where the header words sit far
+     * from the middle of their cell.
+     */
+    private static final class Grid {
+        final int[] xs;
+        final int[] ys;
+
+        Grid(int[] xs, int[] ys) {
+            this.xs = xs;
+            this.ys = ys;
+        }
+
+        static Grid detect(Bitmap page) {
+            int w = page.getWidth(), h = page.getHeight();
+            if (w < 60 || h < 40) return new Grid(new int[0], new int[0]);
+            int[] px = new int[w * h];
+            try {
+                page.getPixels(px, 0, w, 0, 0, w, h);
+            } catch (Throwable t) {
+                return new Grid(new int[0], new int[0]);
+            }
+            int[] colDark = new int[w];
+            int[] rowDark = new int[h];
+            for (int y = 0; y < h; y++) {
+                int base = y * w;
+                int dark = 0;
+                for (int x = 0; x < w; x++) {
+                    int p = px[base + x];
+                    int g = (((p >> 16) & 0xFF) * 77 + ((p >> 8) & 0xFF) * 151 + (p & 0xFF) * 28) >> 8;
+                    if (g < 145) {
+                        colDark[x]++;
+                        dark++;
+                    }
+                }
+                rowDark[y] = dark;
+            }
+            // a rule photographed at a slight angle wanders a few pixels, so
+            // score each column with the best of its neighbours
+            int win = Math.max(2, w / 400);
+            int[] colScore = new int[w];
+            for (int x = 0; x < w; x++) {
+                int best = 0;
+                for (int d = -win; d <= win; d++) {
+                    int xx = x + d;
+                    if (xx < 0 || xx >= w) continue;
+                    if (colDark[xx] > best) best = colDark[xx];
+                }
+                colScore[x] = best;
+            }
+            int[] xs = peaks(colScore, (int) (h * 0.28f), Math.max(3, w / 160));
+            int[] ys = peaks(rowDark, (int) (w * 0.30f), Math.max(3, h / 160));
+            return new Grid(xs, ys);
+        }
+
+        /** Centres of the runs of values above a threshold. */
+        private static int[] peaks(int[] v, int threshold, int mergeGap) {
+            List<Integer> centres = new ArrayList<>();
+            int start = -1;
+            for (int i = 0; i <= v.length; i++) {
+                boolean on = i < v.length && v[i] >= threshold;
+                if (on && start < 0) start = i;
+                if (!on && start >= 0) {
+                    int end = i - 1;
+                    int centre = (start + end) / 2;
+                    // a rule seen twice (a doubled line, a shadow) is one rule
+                    if (centres.isEmpty()
+                            || centre - centres.get(centres.size() - 1) > mergeGap) {
+                        centres.add(centre);
+                    }
+                    start = -1;
+                }
+            }
+            int[] out = new int[centres.size()];
+            for (int i = 0; i < out.length; i++) out[i] = centres.get(i);
+            return out;
+        }
+
+        int columns() {
+            return Math.max(0, xs.length - 1);
+        }
+
+        boolean usable() {
+            return xs.length >= 5 && xs.length <= 22;
+        }
+    }
+
     /* ==================== reading ==================== */
 
     private static final class Word {
@@ -295,9 +393,8 @@ final class Ocr {
         final int top;
         final int bottom;
         final int h;
-        final boolean arabicPass;
 
-        Word(String text, float conf, int left, int top, int right, int bottom, boolean arabicPass) {
+        Word(String text, float conf, int left, int top, int right, int bottom) {
             this.text = text;
             this.conf = conf;
             this.left = left;
@@ -305,7 +402,6 @@ final class Ocr {
             this.top = top;
             this.bottom = bottom;
             this.h = bottom - top;
-            this.arabicPass = arabicPass;
         }
 
         float cx() {
@@ -324,6 +420,7 @@ final class Ocr {
         try {
             synchronized (LOCK) {
                 api.setPageSegMode(psm);
+                api.setVariable("tessedit_char_whitelist", "");
                 api.setImage(bmp);
                 api.getUTF8Text();
                 ResultIterator it = api.getResultIterator();
@@ -341,7 +438,7 @@ final class Ocr {
                         int top = box != null && box.length >= 4 ? box[1] : 0;
                         int right = box != null && box.length >= 4 ? box[2] : left + 10;
                         int bottom = box != null && box.length >= 4 ? box[3] : top + 10;
-                        out.add(new Word(t, conf, left, top, right, bottom, arabic));
+                        out.add(new Word(t, conf, left, top, right, bottom));
                     } while (it.next(TessBaseAPI.PageIteratorLevel.RIL_WORD));
                 } finally {
                     it.delete();
@@ -351,36 +448,6 @@ final class Ocr {
         } catch (Throwable ignored) {
         }
         return out;
-    }
-
-    private static List<Word> arabicPass(Bitmap bmp) {
-        List<Word> a6 = pass(bmp, true, PSM_SINGLE_BLOCK);
-        if (nameScore(a6) >= 2) return a6;
-        List<Word> a11 = pass(bmp, true, PSM_SPARSE);
-        return nameScore(a11) > nameScore(a6) ? a11 : a6;
-    }
-
-    private static List<Word> englishPass(Bitmap bmp) {
-        List<Word> e6 = pass(bmp, false, PSM_SINGLE_BLOCK);
-        if (numberScore(e6) >= 2) return e6;
-        List<Word> e11 = pass(bmp, false, PSM_SPARSE);
-        return numberScore(e11) > numberScore(e6) ? e11 : e6;
-    }
-
-    private static int nameScore(List<Word> ws) {
-        int n = 0;
-        for (Word w : ws) {
-            String t = strip(w.text);
-            if (!t.isEmpty() && AR.matcher(t).find() && !DIGIT.matcher(t).find()
-                    && t.length() >= 2 && w.conf >= 60) n++;
-        }
-        return n;
-    }
-
-    private static int numberScore(List<Word> ws) {
-        int n = 0;
-        for (Word w : ws) if (DIGIT.matcher(w.text).find() && w.conf >= 50) n++;
-        return n;
     }
 
     private static String join(List<Word> ws) {
@@ -393,18 +460,73 @@ final class Ocr {
         return sb.toString();
     }
 
+    /**
+     * Reads one cell on its own: a small picture, the model that suits it, and
+     * — for numbers — a digits-only whitelist, which is the single biggest
+     * accuracy win over reading the whole sheet at once.
+     */
+    private static String cellText(Bitmap page, int x0, int y0, int x1, int y1,
+                                   boolean arabic, String whitelist) {
+        int w = page.getWidth(), h = page.getHeight();
+        // keep away from the printed rules, they read as 1, 6 or 0
+        int insetX = Math.max(2, (x1 - x0) / 40);
+        int insetY = Math.max(2, (y1 - y0) / 8);
+        int left = Math.max(0, x0 + insetX);
+        int top = Math.max(0, y0 + insetY);
+        int right = Math.min(w, x1 - insetX);
+        int bottom = Math.min(h, y1 - insetY);
+        if (right - left < 8 || bottom - top < 6) return "";
+        Bitmap cell = null;
+        try {
+            cell = Bitmap.createBitmap(page, left, top, right - left, bottom - top);
+            if (inkRatio(cell) < 0.004f) return "";
+            TessBaseAPI api = engine(arabic);
+            if (api == null) return "";
+            String text;
+            synchronized (LOCK) {
+                api.setPageSegMode(PSM_SINGLE_LINE);
+                api.setVariable("tessedit_char_whitelist", whitelist == null ? "" : whitelist);
+                api.setImage(cell);
+                text = api.getUTF8Text();
+                api.clear();
+                api.setVariable("tessedit_char_whitelist", "");
+            }
+            return text == null ? "" : text.replace('\n', ' ').trim();
+        } catch (Throwable t) {
+            return "";
+        } finally {
+            if (cell != null) cell.recycle();
+        }
+    }
+
+    private static float inkRatio(Bitmap bmp) {
+        int w = bmp.getWidth(), h = bmp.getHeight();
+        int step = Math.max(1, Math.min(w, h) / 60);
+        int dark = 0, total = 0;
+        for (int y = 0; y < h; y += step) {
+            for (int x = 0; x < w; x += step) {
+                int p = bmp.getPixel(x, y);
+                int g = (((p >> 16) & 0xFF) * 77 + ((p >> 8) & 0xFF) * 151 + (p & 0xFF) * 28) >> 8;
+                if (g < 145) dark++;
+                total++;
+            }
+        }
+        return total == 0 ? 0 : (float) dark / total;
+    }
+
     /* ==================== the fields ==================== */
 
     private static final class Fields {
-        String waybill = "", shipment = "", amount = "", qty = "", name = "", recipient = "";
-        String area = "", address = "", phone = "", leader = "", notes = "", date = "", courier = "";
-        float cWaybill = -1, cShipment = -1, cAmount = -1, cQty = -1, cName = -1, cRecipient = -1;
-        float cArea = -1, cAddress = -1, cPhone = -1, cLeader = -1, cNotes = -1;
+        String waybill = "", shipment = "", amount = "", cartons = "", name = "";
+        String area = "", address = "", phone = "", leader = "", notes = "", date = "";
+        String deliveredBy = "";
+        float cWaybill = -1, cShipment = -1, cAmount = -1, cCartons = -1, cName = -1;
+        float cArea = -1, cAddress = -1, cPhone = -1, cLeader = -1, cNotes = -1, cDeliveredBy = -1;
 
         boolean any() {
             return !(waybill.isEmpty() && amount.isEmpty() && phone.isEmpty() && name.isEmpty()
                     && shipment.isEmpty() && address.isEmpty() && notes.isEmpty()
-                    && recipient.isEmpty() && leader.isEmpty());
+                    && leader.isEmpty() && cartons.isEmpty() && deliveredBy.isEmpty());
         }
     }
 
@@ -431,80 +553,46 @@ final class Ocr {
      * Each one is recognised by the words printed in its header cell.
      */
     private enum Col {
-        WAYBILL("بوليصة الشحن", "بوليصة", "الشحن", "البوليصة"),
-        VALUE("قيمة المستند", "قيمة", "المستند", "القيمة"),
-        COUNT("عدد", "العدد", "عددالقطع"),
-        NAME("الاسم", "اسم", "العميل"),
-        AREA("المنطقة", "منطقة"),
-        ADDRESS("العنوان", "عنوان"),
-        PHONE("التليفون", "تليفون", "التلفون", "تلفون", "الهاتف", "هاتف", "الجوال", "موبايل"),
-        NOTES("ملاحظات البوليصة", "ملاحظات", "البوليصة"),
-        LEADER("رقم الليدر", "الليدر", "ليدر", "الليندر"),
-        OTHER("", "");
+        WAYBILL("بوليصة الشحن"),
+        VALUE("قيمة المستند"),
+        COUNT("عدد"),
+        NAME("الاسم"),
+        AREA("المنطقة"),
+        ADDRESS("العنوان"),
+        PHONE("التليفون"),
+        NOTES("ملاحظات البوليصة"),
+        LEADER("رقم الليدر"),
+        OTHER("");
 
         final String title;
-        final String[] keys;
 
-        Col(String title, String... keys) {
+        Col(String title) {
             this.title = title;
-            this.keys = keys;
         }
     }
 
     /** Header-band labels: «رقم الشحنة : …»، «اسم المستلم : …» */
     private enum Band {
-        SHIPMENT("الشحنة", "شحنة", "الشحن"),
-        RECIPIENT("المستلم", "مستلم"),
-        DATE("التاريخ", "تاريخ"),
-        COURIER("المندوب", "مندوب");
-
-        final String title;
-        final String[] keys;
-
-        Band(String... keys) {
-            this.title = keys[0];
-            this.keys = keys;
-        }
+        SHIPMENT,
+        RECIPIENT,
+        DATE,
+        COURIER
     }
 
-    private static final class Row {
-        final List<Word> words = new ArrayList<>();
-        int top, bottom;
-
-        float cy() {
-            return (top + bottom) / 2f;
-        }
-
-        void add(Word w) {
-            if (words.isEmpty()) {
-                top = w.top;
-                bottom = w.bottom;
-            } else {
-                top = Math.min(top, w.top);
-                bottom = Math.max(bottom, w.bottom);
-            }
-            words.add(w);
-        }
-
-        /** right to left, the way the sheet reads */
-        List<Word> rtl() {
-            List<Word> l = new ArrayList<>(words);
-            Collections.sort(l, new Comparator<Word>() {
-                @Override
-                public int compare(Word a, Word b) {
-                    return Float.compare(b.cx(), a.cx());
-                }
-            });
-            return l;
-        }
-    }
-
-    /** The column map of one picture, built from the header row. */
+    /** The column map of one picture, built from the printed grid. */
     private static final class Layout {
         final List<Col> cols = new ArrayList<>();     // right to left
-        final List<Float> centres = new ArrayList<>();
-        final List<Row> rows = new ArrayList<>();
-        int headerIndex = -1;
+        final List<Integer> x0 = new ArrayList<>();   // right edge of the cell
+        final List<Integer> x1 = new ArrayList<>();   // left edge of the cell
+        final int[] ys;
+        final List<Word> words;
+        int headerBand = -1;
+        int dataBand = -1;
+
+        Layout(int[] ys, List<Word> words) {
+            this.ys = ys;
+            this.words = words;
+        }
 
         String describe() {
             StringBuilder sb = new StringBuilder();
@@ -515,125 +603,217 @@ final class Ocr {
             return sb.toString();
         }
 
-        static Layout read(List<Word> araWords, List<Word> engWords) {
-            List<Word> all = merge(araWords, engWords);
-            if (all.size() < 6) return null;
-            List<Row> rows = groupRows(all);
-            if (rows.isEmpty()) return null;
+        static Layout build(Bitmap page, Grid grid, List<Word> words) {
+            if (words.size() < 6) return null;
+            if (grid.usable() && grid.ys.length >= 2) {
+                Layout l = fromGrid(page, grid, words);
+                if (l != null) return l;
+            }
+            return fromHeaderWords(words);
+        }
 
-            int bestIndex = -1, bestHits = 0;
-            for (int i = 0; i < rows.size(); i++) {
+        /* ---- the good path: printed rules ---- */
+        private static Layout fromGrid(Bitmap page, Grid grid, List<Word> words) {
+            Layout l = new Layout(grid.ys, words);
+            // columns, right to left
+            for (int i = grid.xs.length - 1; i > 0; i--) {
+                l.x0.add(grid.xs[i]);
+                l.x1.add(grid.xs[i - 1]);
+            }
+            if (l.x0.size() < 4) return null;
+
+            // which band of rows holds the labels?
+            int bestBand = -1, bestHits = 0;
+            for (int b = 0; b + 1 < grid.ys.length; b++) {
                 int hits = 0;
-                for (Word w : rows.get(i).words) {
+                for (Word w : words) {
+                    if (w.cy() < grid.ys[b] || w.cy() > grid.ys[b + 1]) continue;
                     if (colOf(strip(w.text)) != Col.OTHER) hits++;
                 }
                 if (hits > bestHits) {
                     bestHits = hits;
-                    bestIndex = i;
+                    bestBand = b;
                 }
             }
-            if (bestHits < 3) return null;   // not a table header: fall back
+            if (bestHits < 3) return null;
+            l.headerBand = bestBand;
 
-            Layout layout = new Layout();
-            layout.rows.addAll(rows);
-            layout.headerIndex = bestIndex;
-            Row header = rows.get(bestIndex);
-            List<Word> hdr = header.rtl();
-            for (Word w : hdr) {
-                Col c = colOf(strip(w.text));
-                if (c == Col.OTHER) continue;
-                // a label printed as two words («ملاحظات» «البوليصة») must not
-                // become two columns: skip one that is inside the previous cell
-                if (!layout.centres.isEmpty()) {
-                    float gap = Math.abs(layout.centres.get(layout.centres.size() - 1) - w.cx());
-                    float minGap = Math.max(header.bottom - header.top, 10) * 2.4f;
-                    if (gap < minGap) continue;
-                }
-                layout.cols.add(c);
-                layout.centres.add(w.cx());
-            }
-            if (layout.cols.size() < 3) return null;
-            return layout;
-        }
-
-        /** Which column a cell falls in: 0 is the rightmost one. */
-        private int columnAt(float cx) {
-            if (centres.isEmpty()) return -1;
-            int best = 0;
-            float bestD = Math.abs(cx - centres.get(0));
-            for (int i = 1; i < centres.size(); i++) {
-                float d = Math.abs(cx - centres.get(i));
-                if (d < bestD) {
-                    bestD = d;
-                    best = i;
-                }
-            }
-            return best;
-        }
-
-        void fill(Fields f) {
-            Row data = dataRow();
-            if (data == null) return;
-            List<List<Word>> cells = new ArrayList<>();
-            for (int i = 0; i < cols.size(); i++) cells.add(new ArrayList<Word>());
-            for (Word w : data.words) {
-                int c = columnAt(w.cx());
-                if (c >= 0 && c < cells.size()) cells.get(c).add(w);
-            }
-            for (int i = 0; i < cols.size(); i++) {
-                List<Word> cell = cells.get(i);
-                if (cell.isEmpty()) continue;
-                Collections.sort(cell, new Comparator<Word>() {
-                    @Override
-                    public int compare(Word a, Word b) {
-                        return Float.compare(b.cx(), a.cx());   // right to left
+            // name each column from the labels printed inside it
+            for (int c = 0; c < l.x0.size(); c++) {
+                int right = l.x0.get(c), left = l.x1.get(c);
+                Col found = Col.OTHER;
+                int bestLen = 0;
+                for (Word w : words) {
+                    if (w.cy() < grid.ys[bestBand] || w.cy() > grid.ys[bestBand + 1]) continue;
+                    if (w.cx() < left || w.cx() > right) continue;
+                    Col cand = colOf(strip(w.text));
+                    if (cand == Col.OTHER) continue;
+                    int len = strip(w.text).length();
+                    if (len > bestLen) {
+                        bestLen = len;
+                        found = cand;
                     }
-                });
-                String text = cellText(cell);
-                float conf = meanConf(cell);
-                apply(cols.get(i), text, conf, f);
+                }
+                l.cols.add(found);
+            }
+            int known = 0;
+            for (Col c : l.cols) if (c != Col.OTHER) known++;
+            if (known < 3) return null;
+
+            // the first line of data under the header
+            l.dataBand = bestBand + 1;
+            if (l.dataBand + 1 >= grid.ys.length) l.dataBand = -1;
+            return l;
+        }
+
+        /* ---- fallback: header words, no rules found ---- */
+        private static Layout fromHeaderWords(List<Word> words) {
+            List<Word> labels = new ArrayList<>();
+            for (Word w : words) {
+                if (colOf(strip(w.text)) != Col.OTHER) labels.add(w);
+            }
+            if (labels.size() < 3) return null;
+            Collections.sort(labels, new Comparator<Word>() {
+                @Override
+                public int compare(Word a, Word b) {
+                    return Float.compare(b.cx(), a.cx());
+                }
+            });
+            // one label per column: drop the second word of a two-word label
+            List<Word> kept = new ArrayList<>();
+            for (Word w : labels) {
+                if (!kept.isEmpty()) {
+                    float gap = Math.abs(kept.get(kept.size() - 1).cx() - w.cx());
+                    if (gap < Math.max(24f, w.h * 2.2f)) continue;
+                }
+                kept.add(w);
+            }
+            if (kept.size() < 3) return null;
+            int headerY = kept.get(0).bottom;
+            Layout l = new Layout(new int[0], words);
+            for (Word w : kept) {
+                l.cols.add(colOf(strip(w.text)));
+                l.x0.add(Math.round(w.cx()));
+                l.x1.add(Math.round(w.cx()));
+            }
+            l.headerBand = headerY;
+            return l;
+        }
+
+        /** Fills the fields; returns how many customer lines the picture holds. */
+        int fill(Fields f, Bitmap page) {
+            int rows = 0;
+            if (ys.length >= 2 && dataBand >= 0) {
+                rows = countRows(page, dataBand);
+                if (dataBand + 1 < ys.length) {
+                    int y0 = ys[dataBand], y1 = ys[dataBand + 1];
+                    for (int c = 0; c < cols.size(); c++) {
+                        Col col = cols.get(c);
+                        if (col == Col.OTHER) continue;
+                        int right = x0.get(c), left = x1.get(c);
+                        boolean numeric = col == Col.WAYBILL || col == Col.VALUE
+                                || col == Col.COUNT || col == Col.PHONE || col == Col.LEADER;
+                        String text = cellText(page, left, y0, right, y1,
+                                !numeric, numeric ? (col == Col.VALUE ? DIGITS_DOT : DIGITS) : null);
+                        if (text.isEmpty()) continue;
+                        apply(col, text, -1, f);
+                    }
+                }
+            } else {
+                // no printed rules found: assign every word of the customer
+                // line to the column that can actually hold it, so a long
+                // address never lands in the short area column
+                rows = 1;
+                List<Word> rowWords = new ArrayList<>();
+                for (Word w : words) {
+                    if (w.cy() <= headerBand) continue;
+                    if (w.cy() > headerBand + w.h * 6f) continue;
+                    rowWords.add(w);
+                }
+                List<List<Word>> buckets = new ArrayList<>();
+                for (int c = 0; c < cols.size(); c++) buckets.add(new ArrayList<Word>());
+                for (Word w : rowWords) {
+                    int pick = -1;
+                    float bestD = Float.MAX_VALUE;
+                    for (int c = 0; c < cols.size(); c++) {
+                        Col col = cols.get(c);
+                        if (col == Col.OTHER) continue;
+                        if (!accepts(col, w)) continue;
+                        float d = Math.abs(w.cx() - x0.get(c));
+                        if (d < bestD) {
+                            bestD = d;
+                            pick = c;
+                        }
+                    }
+                    if (pick >= 0) buckets.get(pick).add(w);
+                }
+                for (int c = 0; c < cols.size(); c++) {
+                    List<Word> in = buckets.get(c);
+                    if (in.isEmpty()) continue;
+                    Collections.sort(in, new Comparator<Word>() {
+                        @Override
+                        public int compare(Word a, Word b) {
+                            return Float.compare(b.cx(), a.cx());
+                        }
+                    });
+                    StringBuilder sb = new StringBuilder();
+                    for (Word w : in) {
+                        if (sb.length() > 0) sb.append(' ');
+                        sb.append(strip(w.text));
+                    }
+                    apply(cols.get(c), sb.toString(), meanConf(in), f);
+                }
             }
             bandFields(f);
+            return rows;
         }
 
-        /** The row under the header that carries the customer line. */
-        private Row dataRow() {
-            Row header = rows.get(headerIndex);
-            Row best = null;
-            int bestScore = 0;
-            for (int i = headerIndex + 1; i < rows.size(); i++) {
-                Row r = rows.get(i);
-                if (r.cy() - header.cy() < (header.bottom - header.top) * 0.4f) continue;
-                int score = 0;
-                for (Word w : r.words) {
-                    String s = normDigits(strip(w.text));
-                    if (s.matches(".*\\d{3,}.*")) score += 2;
-                    else if (AR.matcher(s).find() && s.length() >= 3) score += 1;
+        private int countRows(Bitmap page, int fromBand) {
+            int n = 0;
+            for (int b = fromBand; b + 1 < ys.length; b++) {
+                int y0 = ys[b], y1 = ys[b + 1];
+                if (y1 - y0 < 6) continue;
+                int withInk = 0;
+                for (int c = 0; c < x0.size(); c++) {
+                    int right = x0.get(c), left = x1.get(c);
+                    if (right - left < 12) continue;
+                    int insetX = Math.max(2, (right - left) / 40);
+                    int insetY = Math.max(2, (y1 - y0) / 8);
+                    Rect r = new Rect(Math.max(0, left + insetX), Math.max(0, y0 + insetY),
+                            Math.min(page.getWidth(), right - insetX),
+                            Math.min(page.getHeight(), y1 - insetY));
+                    if (r.width() < 8 || r.height() < 6) continue;
+                    Bitmap cell = null;
+                    try {
+                        cell = Bitmap.createBitmap(page, r.left, r.top, r.width(), r.height());
+                        if (inkRatio(cell) > 0.004f) withInk++;
+                    } catch (Throwable ignored) {
+                    } finally {
+                        if (cell != null) cell.recycle();
+                    }
                 }
-                if (score > bestScore) {
-                    bestScore = score;
-                    best = r;
-                }
-                // the sheet has one customer line per row; stop at the first
-                // row that clearly has content
-                if (score >= 6) break;
+                if (withInk >= 2) n++;
             }
-            return best;
+            return n;
         }
 
+        /** «رقم الشحنة : …   اسم المستلم : …   التاريخ : …   المندوب : …» */
         private void bandFields(Fields f) {
-            // «رقم الشحنة : 101942071627   اسم المستلم : …   التاريخ : …   المندوب : …»
-            for (Row r : rows) {
-                List<Word> line = r.rtl();
+            int limit = ys.length > 0 && headerBand >= 0 && headerBand < ys.length
+                    ? ys[headerBand] : Integer.MAX_VALUE;
+            List<Word> above = new ArrayList<>();
+            for (Word w : words) if (w.cy() < limit) above.add(w);
+            List<List<Word>> lines = groupLines(above);
+            for (List<Word> line : lines) {
                 for (int i = 0; i < line.size(); i++) {
                     Band b = bandOf(strip(line.get(i).text));
                     if (b == null) continue;
                     StringBuilder sb = new StringBuilder();
                     float conf = 0;
                     int n = 0;
-                    for (int j = i + 1; j < line.size() && n < 5; j++) {
+                    for (int j = i + 1; j < line.size() && n < 6; j++) {
                         String t = strip(line.get(j).text);
-                        if (t.isEmpty() || ":".equals(t) || "؛".equals(t)) continue;
+                        if (t.isEmpty() || ":".equals(t)) continue;
                         if (bandOf(t) != null) break;
                         if (colOf(t) != Col.OTHER) break;
                         sb.append(sb.length() > 0 ? " " : "").append(t);
@@ -647,17 +827,19 @@ final class Ocr {
                     switch (b) {
                         case SHIPMENT:
                             if (f.shipment.isEmpty()) {
-                                String digits = digitsOf(v);
-                                if (digits.length() >= 6) {
+                                String digits = bestRun(v, 12, 10, 16);
+                                if (digits != null) {
                                     f.shipment = digits;
                                     f.cShipment = c;
                                 }
                             }
                             break;
                         case RECIPIENT:
-                            if (f.recipient.isEmpty() && AR.matcher(v).find() && v.length() >= 4) {
-                                f.recipient = v;
-                                f.cRecipient = c;
+                            // the sheet's own «اسم المستلم» is the customer's
+                            // name, so it only fills a still-empty name
+                            if (f.name.isEmpty() && AR.matcher(v).find() && v.length() >= 4) {
+                                f.name = v;
+                                f.cName = c;
                             }
                             break;
                         case DATE: {
@@ -666,8 +848,9 @@ final class Ocr {
                             break;
                         }
                         case COURIER:
-                            if (f.courier.isEmpty() && AR.matcher(v).find() && v.length() >= 5) {
-                                f.courier = v;
+                            if (f.deliveredBy.isEmpty() && AR.matcher(v).find() && v.length() >= 5) {
+                                f.deliveredBy = v;
+                                f.cDeliveredBy = c;
                             }
                             break;
                         default:
@@ -678,25 +861,7 @@ final class Ocr {
         }
     }
 
-    private static List<Word> merge(List<Word> araWords, List<Word> engWords) {
-        List<Word> out = new ArrayList<>(araWords);
-        for (Word e : engWords) {
-            String t = normDigits(strip(e.text));
-            if (t.isEmpty() || !DIGIT.matcher(t).find()) continue;
-            boolean dup = false;
-            for (Word a : araWords) {
-                if (Math.abs(a.cx() - e.cx()) < Math.max(12f, a.h * 0.9f)
-                        && Math.abs(a.cy() - e.cy()) < Math.max(10f, a.h * 0.6f)) {
-                    dup = true;
-                    break;
-                }
-            }
-            if (!dup) out.add(e);
-        }
-        return out;
-    }
-
-    private static List<Row> groupRows(List<Word> words) {
+    private static List<List<Word>> groupLines(List<Word> words) {
         List<Word> sorted = new ArrayList<>(words);
         Collections.sort(sorted, new Comparator<Word>() {
             @Override
@@ -704,36 +869,66 @@ final class Ocr {
                 return Integer.compare(a.top, b.top);
             }
         });
-        List<Row> rows = new ArrayList<>();
+        List<List<Word>> lines = new ArrayList<>();
         for (Word w : sorted) {
-            Row target = null;
-            for (int i = rows.size() - 1; i >= 0 && i >= rows.size() - 2; i--) {
-                Row r = rows.get(i);
-                float overlap = Math.min(r.bottom, w.bottom) - Math.max(r.top, w.top);
-                float minH = Math.max(1, Math.min(r.bottom - r.top, w.h));
-                if (overlap > minH * 0.45f) {
-                    target = r;
+            List<Word> target = null;
+            for (int i = lines.size() - 1; i >= 0 && i >= lines.size() - 2; i--) {
+                List<Word> line = lines.get(i);
+                int top = Integer.MAX_VALUE, bottom = Integer.MIN_VALUE;
+                for (Word x : line) {
+                    top = Math.min(top, x.top);
+                    bottom = Math.max(bottom, x.bottom);
+                }
+                float overlap = Math.min(bottom, w.bottom) - Math.max(top, w.top);
+                if (overlap > Math.min(bottom - top, w.h) * 0.45f) {
+                    target = line;
                     break;
                 }
             }
             if (target == null) {
-                target = new Row();
-                rows.add(target);
+                target = new ArrayList<>();
+                lines.add(target);
             }
             target.add(w);
         }
-        return rows;
+        return lines;
     }
 
-    private static String cellText(List<Word> cell) {
-        StringBuilder sb = new StringBuilder();
-        for (Word w : cell) {
-            String t = strip(w.text);
-            if (t.isEmpty()) continue;
-            if (sb.length() > 0) sb.append(' ');
-            sb.append(t);
+    /** Whether a word could plausibly belong to this column at all. */
+    private static boolean accepts(Col col, Word w) {
+        String t = strip(w.text);
+        if (t.isEmpty()) return false;
+        String d = normDigits(t);
+        boolean hasDigits = DIGIT.matcher(d).find();
+        boolean hasArabic = AR.matcher(t).find();
+        switch (col) {
+            case WAYBILL:
+                return hasDigits && !hasArabic && digitsOnly(t).length() >= 4;
+            case VALUE:
+            case COUNT:
+            case PHONE:
+            case LEADER:
+                return hasDigits && !hasArabic;
+            case NAME:
+            case ADDRESS:
+            case NOTES:
+                return hasArabic;
+            case AREA:
+                // the area is short: a number, or one or two words
+                return hasArabic ? t.length() <= 20 : hasDigits;
+            default:
+                return false;
         }
-        return sb.toString().trim();
+    }
+
+    private static String digitsOnly(String s) {
+        StringBuilder sb = new StringBuilder();
+        String d = normDigits(s);
+        for (int i = 0; i < d.length(); i++) {
+            char c = d.charAt(i);
+            if (c >= '0' && c <= '9') sb.append(c);
+        }
+        return sb.toString();
     }
 
     private static float meanConf(List<Word> cell) {
@@ -748,11 +943,11 @@ final class Ocr {
     }
 
     private static void apply(Col col, String text, float conf, Fields f) {
-        if (text.isEmpty()) return;
+        if (text == null || text.trim().isEmpty()) return;
         switch (col) {
             case WAYBILL: {
-                String d = digitsOf(text);
-                if (d.length() >= 6 && f.waybill.isEmpty()) {
+                String d = bestRun(text, 12, 10, 16);
+                if (d != null && f.waybill.isEmpty()) {
                     f.waybill = d;
                     f.cWaybill = conf;
                 }
@@ -767,10 +962,10 @@ final class Ocr {
                 break;
             }
             case COUNT: {
-                String d = digitsOf(text);
-                if (d.length() <= 4 && f.qty.isEmpty()) {
-                    f.qty = d;
-                    f.cQty = conf;
+                String d = bestRun(text, 1, 1, 4);
+                if (d != null && f.cartons.isEmpty()) {
+                    f.cartons = d;
+                    f.cCartons = conf;
                 }
                 break;
             }
@@ -784,7 +979,9 @@ final class Ocr {
             }
             case AREA: {
                 String a = text.replaceAll("\\s+", " ").trim();
-                if (!a.isEmpty() && f.area.isEmpty()) {
+                // the area is a short name or a number, never a paragraph: a
+                // long run of Arabic here means the cell bled from a neighbour
+                if (!a.isEmpty() && a.length() <= 24 && f.area.isEmpty()) {
                     f.area = a;
                     f.cArea = conf;
                 }
@@ -799,8 +996,8 @@ final class Ocr {
                 break;
             }
             case PHONE: {
-                String d = digitsOf(text);
-                if (d.length() >= 10 && d.length() <= 13 && f.phone.isEmpty()) {
+                String d = bestRun(text, 11, 10, 13);
+                if (d != null && f.phone.isEmpty()) {
                     f.phone = phoneOf(d);
                     f.cPhone = conf;
                 }
@@ -815,8 +1012,8 @@ final class Ocr {
                 break;
             }
             case LEADER: {
-                String d = digitsOf(text);
-                if (d.length() >= 6 && f.leader.isEmpty()) {
+                String d = bestRun(text, 11, 8, 13);
+                if (d != null && f.leader.isEmpty()) {
                     f.leader = phoneOf(d);
                     f.cLeader = conf;
                 }
@@ -827,19 +1024,55 @@ final class Ocr {
         }
     }
 
+    /**
+     * The digit run that best fits the field. A cell read on its own can still
+     * pick up a stray digit from a printed rule, so a run that is too long is
+     * trimmed at whichever end has the isolated digit, and the run closest to
+     * the expected length wins.
+     */
+    private static String bestRun(String text, int want, int min, int max) {
+        String d = normDigits(text);
+        List<String> runs = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        for (int i = 0; i < d.length(); i++) {
+            char c = d.charAt(i);
+            if (c >= '0' && c <= '9') {
+                cur.append(c);
+            } else if (cur.length() > 0) {
+                runs.add(cur.toString());
+                cur.setLength(0);
+            }
+        }
+        if (cur.length() > 0) runs.add(cur.toString());
+        if (runs.isEmpty()) return null;
+        String best = null;
+        int bestScore = Integer.MAX_VALUE;
+        for (String r : runs) {
+            String cand = r;
+            if (cand.length() > max) cand = cand.substring(cand.length() - max);
+            if (cand.length() < min) continue;
+            int score = Math.abs(cand.length() - want);
+            if (score < bestScore) {
+                bestScore = score;
+                best = cand;
+            }
+        }
+        return best;
+    }
+
     private static Col colOf(String t) {
         if (t == null || t.isEmpty()) return Col.OTHER;
         String s = normalise(t);
         if (s.contains("ملاحظات")) return Col.NOTES;
         if (s.contains("ليدر") || s.contains("ليندر")) return Col.LEADER;
         if (s.contains("بوليصة") || s.contains("بوليصه")) {
-            // «ملاحظات البوليصة» is its own column and is checked first
             if (s.contains("ملاحظ")) return Col.NOTES;
             return Col.WAYBILL;
         }
         if (s.contains("مستند")) return Col.VALUE;
         if (s.contains("قيمة") || s.contains("القيمه") || s.contains("قيم")) return Col.VALUE;
-        if (s.startsWith("عدد") || s.equals("العدد") || s.contains("القطع")) return Col.COUNT;
+        if (s.startsWith("عدد") || s.equals("العدد") || s.contains("القطع")
+                || s.contains("كراتين") || s.contains("كرتون")) return Col.COUNT;
         if (s.contains("تليفون") || s.contains("تلفون") || s.contains("هاتف")
                 || s.contains("جوال") || s.contains("موبايل")) return Col.PHONE;
         if (s.contains("عنوان")) return Col.ADDRESS;
@@ -858,16 +1091,6 @@ final class Ocr {
         return null;
     }
 
-    private static String digitsOf(String s) {
-        StringBuilder sb = new StringBuilder();
-        String d = normDigits(s);
-        for (int i = 0; i < d.length(); i++) {
-            char c = d.charAt(i);
-            if (c >= '0' && c <= '9') sb.append(c);
-        }
-        return sb.toString();
-    }
-
     private static String moneyOf(String s) {
         String d = normDigits(s).replace(" ", "");
         Matcher m = MONEY.matcher(d);
@@ -878,9 +1101,8 @@ final class Ocr {
             else v = parse(raw.replace(",", "."));
             if (v > 0) return String.format(Locale.US, "%.2f", v);
         }
-        // a plain number with no decimals is still a value
-        String digits = digitsOf(d);
-        if (!digits.isEmpty() && digits.length() <= 9) {
+        String digits = bestRun(d, 4, 1, 9);
+        if (digits != null) {
             double v = parse(digits);
             if (v > 0) return String.format(Locale.US, "%.2f", v);
         }
@@ -936,8 +1158,8 @@ final class Ocr {
     }
 
     /**
-     * Used only when no header row could be found: read the biggest, clearest
-     * numbers and the longest Arabic run, the way 1.3.0 did.
+     * Used only when no table could be found: read the biggest, clearest
+     * numbers and the longest Arabic run, the way earlier versions did.
      */
     private static void pick(List<Word> araWords, List<Word> engWords, Fields f) {
         List<Num> nums = numbers(engWords);
@@ -1091,10 +1313,10 @@ final class Ocr {
         StringBuilder sb = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
-            if (c == '\u0629') c = '\u0647';            // ة -> ه
-            if (c == '\u0649') c = '\u064A';            // ى -> ي
-            if (c >= '\u064B' && c <= '\u0652') continue; // harakat
-            if (c == '\u0640') continue;                  // tatweel
+            if (c == '\u0629') c = '\u0647';              // ة -> ه
+            if (c == '\u0649') c = '\u064A';              // ى -> ي
+            if (c >= '\u064B' && c <= '\u0652') continue;  // harakat
+            if (c == '\u0640') continue;                   // tatweel
             if (c == ' ' || c == '\u00A0') continue;
             sb.append(c);
         }

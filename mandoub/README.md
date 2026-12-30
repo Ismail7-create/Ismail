@@ -4,15 +4,17 @@ Android app for a delivery rep (مندوب توصيل): records the day's orders
 collected, the commission and the day's expenses, and adds them up for the month.
 Arabic, RTL, big buttons, and it works with no network at all.
 
-- Package `com.ismail.mandoub`, versionName `1.3.1`, versionCode `17`, minSdk 21, targetSdk 34.
+- Package `com.ismail.mandoub`, versionName `1.3.2`, versionCode `18`, minSdk 21, targetSdk 34.
 - **Reading the sheet (OCR).** Tesseract 5 with two models inside the APK
   (`assets/tessdata/ara.traineddata` + `eng.traineddata`), copied into the
-  app's private folder on first use. The reader works on the printed table:
-  it finds the header row («بوليصة الشحن، قيمة المستند، الاسم، المنطقة،
-  العنوان، التليفون، ملاحظات البوليصة، رقم الليدر»), cuts the picture at those
-  columns, and reads each cell on its own — numbers with the English model,
-  names and addresses with the Arabic one — so a number cannot land in the
-  wrong box. It also reads the top band («رقم الشحنة، اسم المستلم، التاريخ،
+  app's private folder on first use. The reader works on the printed table: it
+  finds the table's own printed rules in the picture (the lines between the
+  cells, not where the header words sit), names each column from its own label
+  («بوليصة الشحن، قيمة المستند، عدد، الاسم، المنطقة، العنوان، التليفون، ملاحظات
+  البوليصة، رقم الليدر»), takes the first customer line under the header, and
+  reads each cell on its own — numbers with the English model and a digits-only
+  whitelist, names and addresses with the Arabic one — so a number cannot land
+  in the wrong box and a long address cannot spill into the area column. It also reads the top band («رقم الشحنة، اسم المستلم، التاريخ،
   المندوب»). With no header row it falls back to reading the whole picture as
   text, the 1.3.0 way. A field is only filled when the reading is clear.
 - **Permissions:** `INTERNET` (only «تحقق من التحديثات»: it reads one
@@ -50,10 +52,10 @@ device, it falls back to `file:///android_asset/index.html` with the same files.
 
 1. **اليوم** — total collected (with the cash / فوري split), commission, expenses
    and the net for the day, then the day's orders. Arrows move between days.
-2. **أوردر** — بوليصة الشحن, customer, قيمة المستند on a big keypad, cash or
+2. **أوردر** — بوليصة الشحن, الاسم, قيمة المستند on a big keypad, cash or
    فوري, delivered or not, a note, and a photo. Under «تفاصيل البوليصة» (closed
-   by default) the paper's other columns: رقم الشحنة, عدد, المنطقة, العنوان,
-   اسم المستلم, رقم الليدر, ملاحظات البوليصة. One save button. Tap an order to
+   by default) the paper's other columns: رقم الشحنة, عدد الكراتين, المنطقة,
+   العنوان, اسم اللي سلّم, رقم الليدر, ملاحظات البوليصة. One save button. Tap an order to
    edit or delete it.
 3. **الشهر** — the month's totals plus one row per day with its own net.
 4. **المصاريف** — an expense with a date and a type; it comes off that day's net.
@@ -71,8 +73,9 @@ The rep wants one line of a printed sheet, not a page. So a photo is always cut:
    and the picker hands back a read-only URI.
 2. `CropActivity` («قصّ الصورة») opens with the picture and one box on it. The
    four sides and the four corners each drag on their own, the inside moves the
-   whole box, and «الكل» puts the box back on the whole picture; everything
-   outside the box is dimmed.
+   whole box, two fingers zoom (up to 6×) and pan the picture, the box shrinks
+   to any size, and «الكل» puts the box and the zoom back on the whole picture;
+   everything outside the box is dimmed.
 3. Only what is inside the box is cropped out, shrunk to at most 1600 px on its longest side,
    written as JPEG 80 into `files/photos/`, and its name is saved on the order.
 

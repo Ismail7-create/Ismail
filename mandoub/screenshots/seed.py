@@ -98,12 +98,13 @@ SEED = """(function(){
       setTimeout(function(){
         window.MandoubPhoto.onOcr(tok, {ok:true, found:true, layout:'columns',
           cols:'بوليصة الشحن|قيمة المستند|عدد|الاسم|المنطقة|العنوان|التليفون|ملاحظات البوليصة|رقم الليدر',
+          rows:1,
           fields:{waybill:'100316112146', shipment:'101942071627', amount:'5005.05',
-            qty:'1', name:'شحنة رجب محمود محمد', recipient:'حسين حسن حسين',
+            cartons:'1', name:'شحنة رجب محمود محمد',
             area:'1', address:'النقاهي الهضبة الوسطى الحي الثاني طلعت السلايب عند مسجد',
             phone:'01130522683', leader:'01096033',
             notes:'ممكن يجي لي يوم الاربعاء', date:'2026-12-30',
-            courier:'محمد حميد صالح عبدالله'},
+            deliveredBy:'محمد حميد صالح عبدالله'},
           conf:{waybill:88, amount:91, phone:93, name:74},
           waybill:'100316112146', name:'شحنة رجب محمود محمد', phone:'01130522683',
           amount:'5005.05',
@@ -177,7 +178,7 @@ SEED = """(function(){
         document.getElementById('f-qty').value = '1';
         document.getElementById('f-area').value = '1';
         document.getElementById('f-address').value = 'النقاهي الهضبة الوسطى الحي الثاني طلعت السلايب';
-        document.getElementById('f-recipient').value = 'حسين حسن حسين';
+        document.getElementById('f-deliveredBy').value = 'محمد حميد صالح عبدالله';
         document.getElementById('f-leader').value = '01096033';
         document.getElementById('f-bnotes').value = 'ممكن يجي لي يوم الاربعاء';
         var m = document.getElementById('more-box');

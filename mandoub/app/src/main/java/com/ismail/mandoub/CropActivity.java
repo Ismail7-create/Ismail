@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -25,9 +26,9 @@ import java.io.File;
 
 /**
  * «قصّ الصورة» — the rep photographs (or picks) a printed sheet and here he
- * sets the box himself: the four sides and the four corners can each be
- * dragged, and the inside moves the whole box. Only what is inside the box is
- * kept.
+ * sets the box himself: the four sides and the four corners each drag on their
+ * own, the inside moves the whole box, and two fingers zoom and pan the picture
+ * so he can get right down onto one line. Only what is inside the box is kept.
  *
  * The box is what makes the reading work: put it round the one customer line
  * (the header row above it is useful) and the reader gets a small, straight
@@ -92,15 +93,15 @@ public class CropActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.VERTICAL);
         head.setBackgroundColor(Color.parseColor("#0E1417"));
-        head.setPadding(dp(18), dp(14), dp(18), dp(10));
+        head.setPadding(dp(18), dp(14), dp(18), dp(8));
         TextView title = new TextView(this);
         title.setText("قصّ الصورة");
         title.setTextSize(19);
         title.setTextColor(Color.parseColor("#FFFFFF"));
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         TextView hint = new TextView(this);
-        hint.setText("اسحب أي ضلع أو ركن عشان تظبط المربع على سطر العميل بالظبط، واسحب من النص عشان تنقله. اللي جوه المربع بس هو اللي هيتحفظ.");
-        hint.setTextSize(13);
+        hint.setText("اسحب أي ضلع أو ركن عشان تظبط المربع، واسحب من نص المربع تنقله. بصباعين تقدر تزوّم الصورة وتحرّكها براحتك. اللي جوه المربع بس هو اللي هيتحفظ.");
+        hint.setTextSize(12.5f);
         hint.setTextColor(Color.parseColor("#9FB0BC"));
         hint.setPadding(0, dp(6), 0, 0);
         head.addView(title);
@@ -138,6 +139,7 @@ public class CropActivity extends Activity {
         all.setTextColor(Color.parseColor("#D5DEE4"));
         all.setBackgroundColor(Color.parseColor("#1B242B"));
         all.setOnClickListener(v -> {
+            cropView.resetView();
             cropView.selectAll();
             cropView.invalidate();
         });
@@ -196,90 +198,137 @@ public class CropActivity extends Activity {
     }
 
     /**
-     * The picture with one box on it. Each side and each corner can be dragged
-     * on its own, and dragging the inside moves the whole box.
+     * The picture with one box on it. Each side and each corner drags on its
+     * own, the inside moves the whole box, two fingers zoom and pan the picture,
+     * and the box can be made as small as he wants.
      */
     private static class CropView extends View {
 
-        private static final int NONE = 0, MOVE = 1;
-        private static final int LEFT = 2, TOP = 3, RIGHT = 4, BOTTOM = 5;
-        private static final int TL = 6, TR = 7, BL = 8, BR = 9;
+        private static final int NONE = 0, MOVE = 1, PAN = 2;
+        private static final int LEFT = 3, TOP = 4, RIGHT = 5, BOTTOM = 6;
+        private static final int TL = 7, TR = 8, BL = 9, BR = 10;
+
+        private static final float MIN_ZOOM = 1f;
+        private static final float MAX_ZOOM = 6f;
 
         private final Bitmap bmp;
-        private final RectF dst = new RectF();
         private final RectF box = new RectF();
         private final Paint dim = new Paint();
         private final Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint handle = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint handleDot = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint backdrop = new Paint();
+        private final Paint bracket = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint thirds = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint backdrop = new Paint();
 
+        /** fit-to-screen scale, then the rep's own zoom and pan on top of it */
+        private float baseScale = 1f;
+        private float zoom = 1f;
+        private float tx, ty;
         private float touchRadius;
-        private float minSize;
+        private float grip;
         private int active = NONE;
         private float downX, downY;
         private final RectF startBox = new RectF();
+        private float startZoom = 1f, startTx, startTy, startDist;
+        private float startFocusX, startFocusY;
         private boolean placed;
 
         CropView(android.content.Context c, Bitmap bmp) {
             super(c);
             this.bmp = bmp;
             float d = getResources().getDisplayMetrics().density;
-            touchRadius = d * 30f;
-            minSize = d * 48f;
+            touchRadius = d * 24f;
+            grip = d * 18f;
             setBackgroundColor(Color.parseColor("#0E1417"));
-            dim.setColor(0xAA000000);
-            border.setColor(Color.WHITE);
+            dim.setColor(0xA6000000);
+            border.setColor(0xCCFFFFFF);
             border.setStyle(Paint.Style.STROKE);
-            border.setStrokeWidth(d * 1.6f);
-            handle.setColor(Color.parseColor("#0F7B5A"));
-            handle.setStyle(Paint.Style.FILL);
-            handleDot.setColor(Color.WHITE);
-            handleDot.setStyle(Paint.Style.FILL);
-            backdrop.setColor(Color.parseColor("#0E1417"));
-            thirds.setColor(0x40FFFFFF);
+            border.setStrokeWidth(d * 1.2f);
+            bracket.setColor(Color.WHITE);
+            bracket.setStyle(Paint.Style.STROKE);
+            bracket.setStrokeWidth(d * 2.4f);
+            bracket.setStrokeCap(Paint.Cap.ROUND);
+            thirds.setColor(0x33FFFFFF);
             thirds.setStyle(Paint.Style.STROKE);
-            thirds.setStrokeWidth(d);
+            thirds.setStrokeWidth(d * 0.8f);
+            backdrop.setColor(Color.parseColor("#0E1417"));
         }
 
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) {
             super.onSizeChanged(w, h, ow, oh);
-            float scale = Math.min((float) w / bmp.getWidth(), (float) h / bmp.getHeight());
-            float dw = bmp.getWidth() * scale, dh = bmp.getHeight() * scale;
-            dst.set((w - dw) / 2f, (h - dh) / 2f, (w + dw) / 2f, (h + dh) / 2f);
+            baseScale = Math.min((float) w / bmp.getWidth(), (float) h / bmp.getHeight());
             if (!placed) {
+                resetView();
                 // start with most of the picture selected: the rep then pulls
                 // the box onto his line instead of building it from nothing
-                float ix = dw * 0.06f, iy = dh * 0.10f;
-                box.set(dst.left + ix, dst.top + iy, dst.right - ix, dst.bottom - iy);
+                float ix = imageRect().width() * 0.05f, iy = imageRect().height() * 0.08f;
+                box.set(imageRect().left + ix, imageRect().top + iy,
+                        imageRect().right - ix, imageRect().bottom - iy);
                 placed = true;
             }
+            clampView();
             clampBox();
         }
 
+        private float scale() {
+            return baseScale * zoom;
+        }
+
+        private RectF imageRect() {
+            float s = scale();
+            return new RectF(tx, ty, tx + bmp.getWidth() * s, ty + bmp.getHeight() * s);
+        }
+
+        void resetView() {
+            zoom = 1f;
+            float w = getWidth(), h = getHeight();
+            float dw = bmp.getWidth() * baseScale, dh = bmp.getHeight() * baseScale;
+            tx = (w - dw) / 2f;
+            ty = (h - dh) / 2f;
+        }
+
         void selectAll() {
-            box.set(dst);
+            box.set(imageRect());
+        }
+
+        /** keeps the picture covering the screen and not floating away from it */
+        private void clampView() {
+            float s = scale();
+            float dw = bmp.getWidth() * s, dh = bmp.getHeight() * s;
+            float w = getWidth(), h = getHeight();
+            if (dw <= w) tx = (w - dw) / 2f;
+            else if (tx > 0) tx = 0;
+            else if (tx + dw < w) tx = w - dw;
+            if (dh <= h) ty = (h - dh) / 2f;
+            else if (ty > 0) ty = 0;
+            else if (ty + dh < h) ty = h - dh;
         }
 
         private void clampBox() {
-            if (box.left < dst.left) box.left = dst.left;
-            if (box.top < dst.top) box.top = dst.top;
-            if (box.right > dst.right) box.right = dst.right;
-            if (box.bottom > dst.bottom) box.bottom = dst.bottom;
-            if (box.right - box.left < minSize) box.right = box.left + minSize;
-            if (box.bottom - box.top < minSize) box.bottom = box.top + minSize;
-            if (box.right > dst.right) box.right = dst.right;
-            if (box.bottom > dst.bottom) box.bottom = dst.bottom;
-            if (box.left > box.right - minSize) box.left = box.right - minSize;
-            if (box.top > box.bottom - minSize) box.top = box.bottom - minSize;
+            RectF img = imageRect();
+            if (box.left < img.left) box.left = img.left;
+            if (box.top < img.top) box.top = img.top;
+            if (box.right > img.right) box.right = img.right;
+            if (box.bottom > img.bottom) box.bottom = img.bottom;
+            // no minimum size on purpose: he asked to be able to shrink it all
+            // the way down onto one word
+            float minPx = 6f * getResources().getDisplayMetrics().density;
+            if (box.right - box.left < minPx) box.right = box.left + minPx;
+            if (box.bottom - box.top < minPx) box.bottom = box.top + minPx;
+            if (box.right > img.right) box.right = img.right;
+            if (box.bottom > img.bottom) box.bottom = img.bottom;
+            if (box.left > box.right - minPx) box.left = box.right - minPx;
+            if (box.top > box.bottom - minPx) box.top = box.bottom - minPx;
         }
 
         @Override
         protected void onDraw(Canvas c) {
             c.drawRect(0, 0, getWidth(), getHeight(), backdrop);
-            c.drawBitmap(bmp, null, dst, null);
+            RectF img = imageRect();
+            Matrix m = new Matrix();
+            m.postScale(scale(), scale());
+            m.postTranslate(img.left, img.top);
+            c.drawBitmap(bmp, m, null);
 
             // dim everything outside the box
             c.drawRect(0, 0, getWidth(), box.top, dim);
@@ -287,31 +336,31 @@ public class CropActivity extends Activity {
             c.drawRect(0, box.top, box.left, box.bottom, dim);
             c.drawRect(box.right, box.top, getWidth(), box.bottom, dim);
 
-            // rule of thirds inside the box, so it is easy to line up
             float tw = box.width() / 3f, th = box.height() / 3f;
             for (int i = 1; i <= 2; i++) {
                 c.drawLine(box.left + tw * i, box.top, box.left + tw * i, box.bottom, thirds);
                 c.drawLine(box.left, box.top + th * i, box.right, box.top + th * i, thirds);
             }
-
             c.drawRect(box, border);
 
-            float r = getResources().getDisplayMetrics().density * 13f;
-            float rr = r * 0.42f;
-            float[] xs = {box.left, (box.left + box.right) / 2f, box.right};
-            float[] ys = {box.top, (box.top + box.bottom) / 2f, box.bottom};
-            // corners
-            for (int xi = 0; xi < 3; xi += 2) {
-                for (int yi = 0; yi < 3; yi += 2) {
-                    c.drawCircle(xs[xi], ys[yi], r, handle);
-                    c.drawCircle(xs[xi], ys[yi], rr, handleDot);
-                }
-            }
-            // edge grips
-            c.drawCircle(xs[1], ys[0], r * 0.82f, handle);
-            c.drawCircle(xs[1], ys[2], r * 0.82f, handle);
-            c.drawCircle(xs[0], ys[1], r * 0.82f, handle);
-            c.drawCircle(xs[2], ys[1], r * 0.82f, handle);
+            // thin corner brackets only: the big green dots covered the sheet
+            float g = Math.min(grip, Math.min(box.width(), box.height()) * 0.45f);
+            c.drawLine(box.left, box.top, box.left + g, box.top, bracket);
+            c.drawLine(box.left, box.top, box.left, box.top + g, bracket);
+            c.drawLine(box.right, box.top, box.right - g, box.top, bracket);
+            c.drawLine(box.right, box.top, box.right, box.top + g, bracket);
+            c.drawLine(box.left, box.bottom, box.left + g, box.bottom, bracket);
+            c.drawLine(box.left, box.bottom, box.left, box.bottom - g, bracket);
+            c.drawLine(box.right, box.bottom, box.right - g, box.bottom, bracket);
+            c.drawLine(box.right, box.bottom, box.right, box.bottom - g, bracket);
+
+            // a small tick in the middle of each side, so the sides read as
+            // draggable without a big handle sitting on the words
+            float tick = Math.min(g * 0.5f, 10f);
+            c.drawLine(box.centerX() - tick, box.top, box.centerX() + tick, box.top, bracket);
+            c.drawLine(box.centerX() - tick, box.bottom, box.centerX() + tick, box.bottom, bracket);
+            c.drawLine(box.left, box.centerY() - tick, box.left, box.centerY() + tick, bracket);
+            c.drawLine(box.right, box.centerY() - tick, box.right, box.centerY() + tick, bracket);
         }
 
         private int hitTest(float x, float y) {
@@ -331,71 +380,133 @@ public class CropActivity extends Activity {
             if (nearTop && inX) return TOP;
             if (nearBottom && inX) return BOTTOM;
             if (box.contains(x, y)) return MOVE;
-            return NONE;
+            return PAN;
+        }
+
+        private static float dist(MotionEvent e) {
+            if (e.getPointerCount() < 2) return 0;
+            float dx = e.getX(0) - e.getX(1);
+            float dy = e.getY(0) - e.getY(1);
+            return (float) Math.hypot(dx, dy);
+        }
+
+        private static float midX(MotionEvent e) {
+            if (e.getPointerCount() < 2) return e.getX();
+            return (e.getX(0) + e.getX(1)) / 2f;
+        }
+
+        private static float midY(MotionEvent e) {
+            if (e.getPointerCount() < 2) return e.getY();
+            return (e.getY(0) + e.getY(1)) / 2f;
         }
 
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN: {
+                case MotionEvent.ACTION_DOWN:
                     downX = e.getX();
                     downY = e.getY();
                     active = hitTest(downX, downY);
                     startBox.set(box);
+                    startZoom = zoom;
+                    startTx = tx;
+                    startTy = ty;
+                    startDist = 0;
                     return true;
-                }
+
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    active = PAN;
+                    startZoom = zoom;
+                    startTx = tx;
+                    startTy = ty;
+                    startDist = dist(e);
+                    startFocusX = midX(e);
+                    startFocusY = midY(e);
+                    startBox.set(box);
+                    return true;
+
                 case MotionEvent.ACTION_MOVE: {
+                    if (e.getPointerCount() >= 2) {
+                        // two fingers: zoom and pan the picture, the box stays put
+                        float d = dist(e);
+                        if (startDist > 10f && d > 10f) {
+                            float want = startZoom * (d / startDist);
+                            if (want < MIN_ZOOM) want = MIN_ZOOM;
+                            if (want > MAX_ZOOM) want = MAX_ZOOM;
+                            float fx = midX(e), fy = midY(e);
+                            // keep the point under the fingers in place
+                            float imgX = (startFocusX - startTx) / (baseScale * startZoom);
+                            float imgY = (startFocusY - startTy) / (baseScale * startZoom);
+                            zoom = want;
+                            float s = scale();
+                            tx = fx - imgX * s;
+                            ty = fy - imgY * s;
+                        }
+                        clampView();
+                        clampBox();
+                        invalidate();
+                        return true;
+                    }
                     float dx = e.getX() - downX;
                     float dy = e.getY() - downY;
                     switch (active) {
+                        case PAN:
+                            tx = startTx + dx;
+                            ty = startTy + dy;
+                            clampView();
+                            break;
                         case MOVE: {
                             box.set(startBox);
                             box.offset(dx, dy);
-                            if (box.left < dst.left) box.offset(dst.left - box.left, 0);
-                            if (box.right > dst.right) box.offset(dst.right - box.right, 0);
-                            if (box.top < dst.top) box.offset(0, dst.top - box.top);
-                            if (box.bottom > dst.bottom) box.offset(0, dst.bottom - box.bottom);
+                            RectF img = imageRect();
+                            if (box.left < img.left) box.offset(img.left - box.left, 0);
+                            if (box.right > img.right) box.offset(img.right - box.right, 0);
+                            if (box.top < img.top) box.offset(0, img.top - box.top);
+                            if (box.bottom > img.bottom) box.offset(0, img.bottom - box.bottom);
                             break;
                         }
                         case LEFT:
-                            box.left = Math.min(startBox.left + dx, box.right - minSize);
+                            box.left = startBox.left + dx;
                             break;
                         case RIGHT:
-                            box.right = Math.max(startBox.right + dx, box.left + minSize);
+                            box.right = startBox.right + dx;
                             break;
                         case TOP:
-                            box.top = Math.min(startBox.top + dy, box.bottom - minSize);
+                            box.top = startBox.top + dy;
                             break;
                         case BOTTOM:
-                            box.bottom = Math.max(startBox.bottom + dy, box.top + minSize);
+                            box.bottom = startBox.bottom + dy;
                             break;
                         case TL:
-                            box.left = Math.min(startBox.left + dx, box.right - minSize);
-                            box.top = Math.min(startBox.top + dy, box.bottom - minSize);
+                            box.left = startBox.left + dx;
+                            box.top = startBox.top + dy;
                             break;
                         case TR:
-                            box.right = Math.max(startBox.right + dx, box.left + minSize);
-                            box.top = Math.min(startBox.top + dy, box.bottom - minSize);
+                            box.right = startBox.right + dx;
+                            box.top = startBox.top + dy;
                             break;
                         case BL:
-                            box.left = Math.min(startBox.left + dx, box.right - minSize);
-                            box.bottom = Math.max(startBox.bottom + dy, box.top + minSize);
+                            box.left = startBox.left + dx;
+                            box.bottom = startBox.bottom + dy;
                             break;
                         case BR:
-                            box.right = Math.max(startBox.right + dx, box.left + minSize);
-                            box.bottom = Math.max(startBox.bottom + dy, box.top + minSize);
+                            box.right = startBox.right + dx;
+                            box.bottom = startBox.bottom + dy;
                             break;
                         default:
-                            return true;
+                            break;
                     }
                     clampBox();
                     invalidate();
                     return true;
                 }
+
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    active = NONE;
+                case MotionEvent.ACTION_POINTER_UP:
+                    if (e.getActionMasked() != MotionEvent.ACTION_POINTER_UP) active = NONE;
                     return true;
+
                 default:
                     return true;
             }
@@ -403,11 +514,12 @@ public class CropActivity extends Activity {
 
         /** The box, in the bitmap's own pixels. */
         Rect rectInImage() {
-            float scale = dst.width() / bmp.getWidth();
-            int left = Math.round((box.left - dst.left) / scale);
-            int top = Math.round((box.top - dst.top) / scale);
-            int right = Math.round((box.right - dst.left) / scale);
-            int bottom = Math.round((box.bottom - dst.top) / scale);
+            float s = scale();
+            RectF img = imageRect();
+            int left = Math.round((box.left - img.left) / s);
+            int top = Math.round((box.top - img.top) / s);
+            int right = Math.round((box.right - img.left) / s);
+            int bottom = Math.round((box.bottom - img.top) / s);
             if (left < 0) left = 0;
             if (top < 0) top = 0;
             if (right > bmp.getWidth()) right = bmp.getWidth();
