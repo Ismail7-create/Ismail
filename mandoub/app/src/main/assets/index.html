@@ -56,7 +56,7 @@ document.documentElement.setAttribute("data-theme",v);}catch(e){document.documen
     <div class="hero-label">إجمالي التحصيل</div>
     <div class="hero-amount"><span id="h-collected">0</span><span class="cur">ج.م</span></div>
     <div class="hero-chips">
-      <span class="hchip"><i class="dot dot-cash"></i>كاش <b id="h-cash">0</b></span>
+      <span class="hchip"><i class="dot dot-cash"></i>نقدي <b id="h-cash">0</b></span>
       <span class="hchip"><i class="dot dot-fawry"></i>فوري <b id="h-fawry">0</b></span>
       <span class="hchip"><i class="dot dot-count"></i>أوردر <b id="h-count">0</b></span>
     </div>
@@ -241,7 +241,7 @@ document.documentElement.setAttribute("data-theme",v);}catch(e){document.documen
     <button type="button" class="aboutlink" id="license-open">حقوق الملكية والترخيص</button>
     <div class="cright">© ٢٠٢٦ م/ إسماعيل أحمد — كل الحقوق محفوظة</div>
   </div>
-  <div class="verline">الإصدار <b id="about-version">1.4.7</b></div>
+  <div class="verline">الإصدار <b id="about-version">1.4.8</b></div>
 
   <div class="sect">البيانات</div>
   <div class="endrow">
@@ -443,7 +443,7 @@ document.documentElement.setAttribute("data-theme",v);}catch(e){document.documen
 
       <div class="seg-label">طريقة الدفع</div>
       <div class="seg three" id="pay-seg">
-        <button data-pay="cash" class="on">كاش</button>
+        <button data-pay="cash" class="on">نقدي</button>
         <button data-pay="fawry">فوري</button>
         <button data-pay="split">مقسّم</button>
       </div>
@@ -451,7 +451,7 @@ document.documentElement.setAttribute("data-theme",v);}catch(e){document.documen
       <div class="split-box" id="split-box" hidden>
         <div class="split-row">
           <label class="split-field">
-            <span>كاش</span>
+            <span>نقدي</span>
             <input id="f-cash" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0">
           </label>
           <label class="split-field">

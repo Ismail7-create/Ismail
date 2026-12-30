@@ -261,6 +261,15 @@
     ok('the draft is not saved as an order', window.Mandoub.state().orders.length === 111,
       String(window.Mandoub.state().orders.length));
   });
+  step(function(){ out.push('== the word is «نقدي» ==');
+    ok('the payment button reads نقدي', document.querySelector('[data-pay="cash"]').textContent.trim() === 'نقدي',
+      document.querySelector('[data-pay="cash"]').textContent);
+    ok('the header chip reads نقدي', $('h-cash').parentNode.textContent.indexOf('نقدي') === 0,
+      $('h-cash').parentNode.textContent.trim());
+    ok('the order card badge reads نقدي', document.querySelector('#order-list .badge.cash').textContent.trim() === 'نقدي',
+      document.querySelector('#order-list .badge.cash').textContent);
+    ok('the csv column reads نقدي', window.Mandoub.csv().split('\r\n')[0].indexOf('نقدي') > 0);
+  });
   step(function(){ out.push('== navigation =='); tap('prev-day'); tap('next-day'); tap('prev-month'); tap('next-month'); tap('check-update');
     ok('still alive after nav + update check', !!window.Mandoub);
   });
