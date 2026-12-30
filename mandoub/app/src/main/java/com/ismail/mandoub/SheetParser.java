@@ -146,11 +146,16 @@ final class SheetParser {
             if (isArabic(w) && i > 2) break;
         }
 
-        // 3. the carton count: the next small integer
+        // 3. the carton count: the next small integer. The count column is
+        // narrow, so the OCR often glues a digit from the cell beside it onto
+        // the number («14» where the sheet says «1»): keep one digit, and the
+        // column read (when there is one) overrules this guess.
         for (; i < flow.size(); i++) {
             String w = flow.get(i);
             if (isDigits(w) && digitsOf(w).length() <= 3) {
-                out.put(COUNT, countOf(w));
+                String d = digitsOf(w);
+                if (d.length() > 1) d = d.substring(0, 1);
+                out.put(COUNT, countOf(d));
                 i++;
                 break;
             }

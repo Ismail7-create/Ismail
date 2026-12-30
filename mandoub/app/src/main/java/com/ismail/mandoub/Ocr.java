@@ -183,6 +183,15 @@ final class Ocr {
             int rows = 0;
             if (layout != null) {
                 rows = layout.fill(f, page);
+                // the carton count read from its own column beats the flow's
+                // single-digit guess
+                if (layout.cells != null) {
+                    String c = layout.cells.get(Col.COUNT.title);
+                    if (c != null && !c.trim().isEmpty()) {
+                        String clean = SheetParser.clean(SheetParser.COUNT, c);
+                        if (clean != null) f.cartons = clean;
+                    }
+                }
             } else {
                 pick(araWords, engWords, f);
             }
@@ -643,6 +652,7 @@ final class Ocr {
         int headerRow = -1;
         int dataRow = -1;
         boolean fitted;
+        java.util.Map<String, String> cells;   // the last column read
 
         Layout(List<Word> words, List<List<Word>> rows) {
             this.words = words;
@@ -866,6 +876,7 @@ final class Ocr {
             boolean multi = bottomInk - top > lineHeight * 1.6;
 
             java.util.Map<String, String> cells = new java.util.LinkedHashMap<>();
+            this.cells = cells;
             for (int c = 0; c < ORDER.length; c++) {
                 Col col = ORDER[c];
                 if (col == Col.OTHER) continue;
