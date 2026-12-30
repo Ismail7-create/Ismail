@@ -186,13 +186,16 @@ final class Ocr {
                 // the carton count read from its own column beats the flow's
                 // single-digit guess
                 if (layout.cells != null) {
-                    // numbers are read best from their own column: a digit
-                    // whitelist on that slice beats the whole-row text
-                    takeCell(layout, Col.WAYBILL, SheetParser.WAYBILL, f);
-                    takeCell(layout, Col.VALUE, SheetParser.VALUE, f);
-                    takeCell(layout, Col.COUNT, SheetParser.COUNT, f);
-                    takeCell(layout, Col.PHONE, SheetParser.PHONE, f);
-                    takeCell(layout, Col.PHONE, SheetParser.PHONE2, f);
+                    // numbers belong to their own column: a validated read of
+                    // that slice wins, and when there is none the field stays
+                    // empty instead of keeping a guess from the row text
+                    f.waybill = numberFromCell(layout, Col.WAYBILL, SheetParser.WAYBILL, f.waybill);
+                    f.amount = numberFromCell(layout, Col.VALUE, SheetParser.VALUE, f.amount);
+                    f.cartons = numberFromCell(layout, Col.COUNT, SheetParser.COUNT, f.cartons);
+                    String phoneCell = layout.cells.get(Col.PHONE.title);
+                    String[] phones = splitPhones(phoneCell);
+                    f.phone = phones[0];
+                    f.phone2 = phones[1];
                 }
             } else {
                 pick(araWords, engWords, f);
@@ -502,6 +505,13 @@ final class Ocr {
      */
     private static String cellText(Bitmap page, int x0, int y0, int x1, int y1,
                                    boolean arabic, String whitelist, boolean multiLine) {
+        return cellText(page, x0, y0, x1, y1, arabic, whitelist, multiLine, 1);
+    }
+
+    /** One cell, enlarged by «scale» before the engine sees it. */
+    private static String cellText(Bitmap page, int x0, int y0, int x1, int y1,
+                                   boolean arabic, String whitelist, boolean multiLine,
+                                   int scale) {
         int w = page.getWidth(), h = page.getHeight();
         // keep away from the printed rules, they read as 1, 6 or 0
         int insetX = Math.max(2, (x1 - x0) / 40);
@@ -514,6 +524,12 @@ final class Ocr {
         Bitmap cell = null;
         try {
             cell = Bitmap.createBitmap(page, left, top, right - left, bottom - top);
+            if (scale > 1) {
+                Bitmap big = Bitmap.createScaledBitmap(cell, (right - left) * scale,
+                        (bottom - top) * scale, true);
+                cell.recycle();
+                cell = big;
+            }
             if (inkRatio(cell) < 0.004f) return "";
             TessBaseAPI api = engine(arabic);
             if (api == null) return "";
@@ -889,9 +905,20 @@ final class Ocr {
                 if (right - left < 8) continue;
                 boolean numeric = col == Col.WAYBILL || col == Col.VALUE
                         || col == Col.COUNT || col == Col.PHONE;
-                String text = cellText(page, left, top, right, bottom,
-                        !numeric, numeric ? (col == Col.VALUE ? DIGITS_DOT : DIGITS) : null,
-                        multi && (!numeric || col == Col.PHONE));
+                String text;
+                if (numeric) {
+                    // each narrow number column is read on its own, enlarged,
+                    // with a digits-only alphabet, and checked against the
+                    // shape of the field before it is believed
+                    int kind = col == Col.WAYBILL ? 1 : col == Col.VALUE ? 2
+                            : col == Col.COUNT ? 3 : 4;
+                    text = readNumber(page, left, top, right, bottom,
+                            col == Col.VALUE ? DIGITS_DOT : DIGITS, kind);
+                    if (text == null) continue;      // empty beats wrong
+                } else {
+                    text = cellText(page, left, top, right, bottom,
+                            true, null, multi);
+                }
                 // the words of the same column, in case the cell came back empty
                 if (text.trim().isEmpty()) {
                     List<Word> in = new ArrayList<>();
@@ -1104,6 +1131,69 @@ final class Ocr {
         if ((v = m.get(SheetParser.PHONE)) != null && f.phone.isEmpty()) f.phone = v;
         if ((v = m.get(SheetParser.PHONE2)) != null && f.phone2.isEmpty()) f.phone2 = v;
         if ((v = m.get(SheetParser.NOTES)) != null && f.notes.isEmpty()) f.notes = v;
+    }
+
+    /**
+     * Reads one numeric column on its own: the narrow right-hand columns are
+     * read badly inside a whole-row pass, so each one is cut out, enlarged,
+     * and read with a digits-only alphabet. A read that does not look like the
+     * field it belongs to is thrown away and tried again bigger, and a field
+     * with no good read stays empty rather than wrong.
+     */
+    private static String readNumber(Bitmap page, int left, int top, int right, int bottom,
+                                     String whitelist, int kind) {
+        if (right - left < 6) return null;
+        int[] scales = {4, 6, 8};
+        for (int scale : scales) {
+            String text = cellText(page, left, top, right, bottom, false, whitelist, true, scale);
+            String d = tidyNumber(text);
+            if (d == null) continue;
+            boolean ok;
+            switch (kind) {
+                case 1: ok = SheetParser.validWaybill(d); break;
+                case 2: ok = SheetParser.validValue(d); break;
+                case 3: ok = SheetParser.validCount(d); break;
+                default: ok = SheetParser.validPhone(d); break;
+            }
+            if (ok) return d;
+        }
+        return null;
+    }
+
+    /** Strips everything a digits-only read should not have produced. */
+    private static String tidyNumber(String text) {
+        if (text == null) return null;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if ((c >= '0' && c <= '9') || c == '.' || c == '/') sb.append(c);
+        }
+        String out = sb.toString().replace("/", "").trim();
+        return out.isEmpty() ? null : out;
+    }
+
+    /** The column's own read when it has one, otherwise empty. */
+    private static String numberFromCell(Layout layout, Col col, String key, String fallback) {
+        String raw = layout.cells.get(col.title);
+        if (raw == null || raw.trim().isEmpty()) return "";
+        String clean = SheetParser.clean(key, raw);
+        return clean == null ? "" : clean;
+    }
+
+    /** The one or two mobiles written in the phone cell. */
+    private static String[] splitPhones(String cell) {
+        String[] out = {"", ""};
+        if (cell == null) return out;
+        String[] parts = cell.split(" / ");
+        if (parts.length > 0) {
+            String a = SheetParser.clean(SheetParser.PHONE, parts[0]);
+            if (a != null && SheetParser.validPhone(a)) out[0] = a;
+        }
+        if (parts.length > 1) {
+            String b = SheetParser.clean(SheetParser.PHONE, parts[1]);
+            if (b != null && SheetParser.validPhone(b)) out[1] = b;
+        }
+        return out;
     }
 
     /** Takes a number from its own column read, when that read has one. */

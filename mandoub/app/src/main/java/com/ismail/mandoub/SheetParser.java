@@ -364,6 +364,26 @@ final class SheetParser {
         return s;
     }
 
+    /** True when a read looks like a real waybill: 12 to 14 digits. */
+    static boolean validWaybill(String v) {
+        return v != null && v.matches("\\d{12,14}");
+    }
+
+    /** True when a read looks like money: a decimal with two places. */
+    static boolean validValue(String v) {
+        return v != null && v.matches("\\d{1,7}\\.\\d{2}");
+    }
+
+    /** True when a read looks like a carton count: one or two digits. */
+    static boolean validCount(String v) {
+        return v != null && v.matches("\\d{1,2}");
+    }
+
+    /** True when a read looks like an Egyptian mobile. */
+    static boolean validPhone(String v) {
+        return v != null && v.matches("01\\d{9}");
+    }
+
     private static String addressOf(String t) {
         String s = arabicOnly(t);
         if (s == null) return null;
