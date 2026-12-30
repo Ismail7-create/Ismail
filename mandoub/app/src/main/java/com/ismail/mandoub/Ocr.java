@@ -171,15 +171,19 @@ final class Ocr {
             List<Word> words = new ArrayList<>(araWords);
             List<Word> engWords = pass(page, false, PSM_SINGLE_BLOCK);
             addNumbers(words, engWords);
+
+            // The primary reading is the sheet's own order: the OCR text runs
+            // right to left through the columns, so the sequence of numbers and
+            // words is more reliable than any pixel slicing. The column read
+            // only fills what this leaves empty.
+            java.util.Map<String, String> flow = SheetParser.parseFlow(join(words));
+            applyMap(flow, f);
+
             Layout layout = Layout.build(words, page);
             int rows = 0;
             if (layout != null) {
                 rows = layout.fill(f, page);
             } else {
-                // no table found: read the whole text as one flow
-                java.util.Map<String, String> flow =
-                        SheetParser.parseFlow(join(words));
-                applyMap(flow, f);
                 pick(araWords, engWords, f);
             }
 

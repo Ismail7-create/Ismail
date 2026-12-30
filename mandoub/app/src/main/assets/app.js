@@ -7,10 +7,16 @@
   var STORE = 'mandoub.v1';
   /* ترقيم الإصدارات: الرقم الأخير من 0 لـ9 وبس، وبعد 9 يزيد اللي قبله ويبدأ من 0
      مثال: 1.3.0 ← 1.3.9 ← 1.4.0. الـ BUILD (versionCode) بيزيد واحد كل بناء. */
-  var VERSION = '1.3.7';
-  var BUILD = 23;
+  var VERSION = '1.3.8';
+  var BUILD = 24;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.3.8', d: '30 ديسمبر 2026', items: [
+      'القراءة بقت بترتيب الورقة نفسه: البوليصة، القيمة، العدد، الاسم، المنطقة، العنوان، التليفونين، والملاحظات — كل واحد بياخد دوره من النص المقروء، مش تقطيع بالبكسل',
+      'البوليصة بترجع كاملة، والعدد بيطلع صح، والاسم مابياخدش حتة من العنوان، والملاحظات مابتدخلش فيها حتة من العنوان',
+      'رقم الليدر بيتقرا لوحده ومابيتحسبش تليفون',
+      'سياسة الخصوصية بقت مدخل واحد جوه التطبيق، واللينك العام جواها'
+    ]},
     { v: '1.3.7', d: '30 ديسمبر 2026', items: [
       'تصدير الأوردرات لملف CSV يفتح في Excel — تبعته للمدير أو تحتفظ بيه',
       'قفل التطبيق برقم سري، وفتح بالبصمة لو الفون فيه بصمة',
@@ -1689,7 +1695,8 @@
     on('lock-input', 'keydown', function (e) { if (e.key === 'Enter') lockGo(); });
     on('intro-next', 'click', introNext);
     on('intro-skip', 'click', endIntro);
-    on('privacy-link', 'click', function () {
+    on('privacy-web', 'click', function (e) {
+      if (e && e.preventDefault) e.preventDefault();
       var url = 'https://ismail7-create.github.io/Ismail/mandoub/privacy.html';
       if (NATIVE && NATIVE.openLink) NATIVE.openLink(url);
       else window.open(url, '_blank');

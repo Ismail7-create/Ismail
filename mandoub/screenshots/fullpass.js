@@ -148,8 +148,12 @@
     ok('last backup recorded', Number(localStorage.getItem('mandoub.lastBackup') || 0) > 0);
     ok('settings shows the date', $('auto-backup-line').textContent !== 'لسه ماعملتش', $('auto-backup-line').textContent);
   });
-  step(function(){ out.push('== privacy link =='); tap('privacy-link');
-    ok('public privacy page opened', String(window.__openedLink || '').indexOf('privacy.html') > 0, window.__openedLink);
+  step(function(){ out.push('== privacy: one entry, link inside ==');
+    ok('only one privacy button', document.querySelectorAll('#privacy-open').length === 1 && !document.getElementById('privacy-link'));
+    tap('privacy-open'); ok('privacy sheet opens', vis('privacy-sheet'));
+    tap('privacy-web');
+    ok('public privacy page opened from inside', String(window.__openedLink || '').indexOf('privacy.html') > 0, window.__openedLink);
+    tap('privacy-ok');
   });
   step(function(){ out.push('== navigation =='); tap('prev-day'); tap('next-day'); tap('prev-month'); tap('next-month'); tap('check-update');
     ok('still alive after nav + update check', !!window.Mandoub);

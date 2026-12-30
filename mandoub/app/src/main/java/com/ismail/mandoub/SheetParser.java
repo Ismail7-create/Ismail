@@ -123,21 +123,19 @@ final class SheetParser {
         if (flow.isEmpty()) return out;
 
         int i = 0;
-        // the waybill: the first run of digits long enough to be one
-        String waybill = null;
+        // 1. the waybill: the first run of digits long enough to be one
         for (; i < flow.size(); i++) {
             String w = flow.get(i);
             if (isDigits(w) && digitsOf(w).length() >= 6) {
-                waybill = digitsOf(w);
+                out.put(WAYBILL, waybillOf(w));
                 i++;
                 break;
             }
-            if (isDecimal(w)) break;              // the value comes after it
+            if (isDecimal(w)) break;              // the value comes first
             if (isArabic(w) && i > 2) break;      // the numbers are not there
         }
-        if (waybill != null) out.put(WAYBILL, waybill);
 
-        // the value: the first decimal number
+        // 2. the value: the first decimal number
         for (; i < flow.size(); i++) {
             String w = flow.get(i);
             if (isDecimal(w)) {
@@ -148,26 +146,41 @@ final class SheetParser {
             if (isArabic(w) && i > 2) break;
         }
 
-        // the rest, in the sheet's order: name, area, address, phone, notes
-        List<String> run = new ArrayList<>();
-        String phone = null;
-        List<String> afterPhone = new ArrayList<>();
+        // 3. the carton count: the next small integer
         for (; i < flow.size(); i++) {
             String w = flow.get(i);
-            if (phone == null && isDigits(w) && digitsOf(w).length() >= 10) {
-                phone = digitsOf(w);
-                continue;
+            if (isDigits(w) && digitsOf(w).length() <= 3) {
+                out.put(COUNT, countOf(w));
+                i++;
+                break;
             }
-            if (phone == null) run.add(w);
-            else afterPhone.add(w);
+            if (isArabic(w)) break;
         }
-        if (phone != null) out.put(PHONE, phoneOf(phone));
 
+        // 4. the rest, in the sheet's order: name, area, address, phone,
+        //    note, the leader number, then the second phone.
+        List<String> rest = flow.subList(i, flow.size());
+        int leaderAt = -1;
+        for (int k = 0; k < rest.size(); k++) {
+            if (normalise(rest.get(k)).contains("ليدر")) { leaderAt = k; break; }
+        }
+        int textEnd = rest.size();
+        int firstPhone = -1;
+        for (int k = 0; k < rest.size(); k++) {
+            String d = digitsOf(rest.get(k));
+            boolean phone = isDigits(rest.get(k)) && d.length() == 11 && d.startsWith("01");
+            if (phone) { if (firstPhone < 0) firstPhone = k; continue; }
+            if (leaderAt >= 0 && k > leaderAt) continue;
+        }
+        if (firstPhone >= 0 && firstPhone < textEnd) textEnd = firstPhone;
+        if (leaderAt >= 0 && leaderAt < textEnd) textEnd = leaderAt;
+
+        // the name / area / address run
         List<String> text = new ArrayList<>();
-        for (String w : run) if (!isDigits(w)) text.add(w);
+        for (String w : rest.subList(0, textEnd)) if (!isDigits(w)) text.add(w);
         if (!text.isEmpty()) {
-            // the sheet prints the area twice: once in its own column, then
-            // again at the start of the address. That repeat is the boundary.
+            // the sheet prints the area twice: in its own column, then again
+            // at the start of the address. That repeat is the boundary.
             int dup = -1;
             for (int k = 1; k < text.size(); k++) {
                 if (normalise(text.get(k)).equals(normalise(text.get(k - 1)))
@@ -206,18 +219,44 @@ final class SheetParser {
             String n = nameOf(name.toString());
             if (n != null) out.put(NAME, n);
         }
-        if (!afterPhone.isEmpty()) {
-            StringBuilder notes = new StringBuilder();
-            for (String w : afterPhone) {
-                String nw = normalise(w);
-                if (nw.contains("الليدر") || nw.contains("رقم") && notes.length() > 3) break;
-                if (isDigits(w) && digitsOf(w).length() >= 6) continue;
-                if (notes.length() > 0) notes.append(' ');
-                notes.append(w);
-            }
-            String n = notesOf(notes.toString());
-            if (n != null) out.put(NOTES, n);
+
+        // the phones: every 11-digit 01… number, first one then the second
+        List<String> phones = new ArrayList<>();
+        for (String w : rest) {
+            String d = digitsOf(w);
+            if (!isDigits(w) || d.length() != 11 || !d.startsWith("01")) continue;
+            String p = phoneOf(d);
+            if (p != null && phones.size() < 2) phones.add(p);
         }
+        if (!phones.isEmpty()) out.put(PHONE, phones.get(0));
+        if (phones.size() > 1) out.put(PHONE2, phones.get(1));
+
+        // the leader number that follows «رقم الليدر»
+        if (leaderAt >= 0) {
+            for (int k = leaderAt + 1; k < rest.size(); k++) {
+                String d = digitsOf(rest.get(k));
+                if (!isDigits(rest.get(k))) continue;
+                if (d.length() >= 6) { out.put(LEADER, leaderOf(d)); break; }
+            }
+        }
+
+        // the note: what sits between the first phone and «رقم الليدر»
+        int noteFrom = firstPhone >= 0 ? firstPhone + 1 : textEnd;
+        int noteTo = leaderAt >= 0 ? leaderAt : rest.size();
+        // «رقم الليدر» is two words: the «رقم» belongs to the label
+        if (noteTo > 0 && noteTo - 1 < rest.size()
+                && normalise(rest.get(noteTo - 1)).equals("رقم")) noteTo--;
+        StringBuilder notes = new StringBuilder();
+        for (int k = noteFrom; k < noteTo && k < rest.size(); k++) {
+            String w = rest.get(k);
+            String d = digitsOf(w);
+            if (isDigits(w) && d.length() == 11 && d.startsWith("01")) continue;
+            if (normalise(w).contains("ليدر")) break;
+            if (notes.length() > 0) notes.append(' ');
+            notes.append(w);
+        }
+        String note = notesOf(notes.toString());
+        if (note != null) out.put(NOTES, note);
         return out;
     }
 
@@ -342,7 +381,10 @@ final class SheetParser {
                 if (best == null || run.length() > best.length()) best = run;
             }
         }
-        return best == null ? null : phoneOf(best);
+        if (best == null) return null;
+        // a leader number is printed with its leading zero and may be shorter
+        // than a mobile, so keep the digits as they came
+        return best;
     }
 
     /** Every number written in the cell, cleaned: «01130522683 / 01130522683». */
