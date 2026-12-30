@@ -7,10 +7,17 @@
   var STORE = 'mandoub.v1';
   /* ترقيم الإصدارات: الرقم الأخير من 0 لـ9 وبس، وبعد 9 يزيد اللي قبله ويبدأ من 0
      مثال: 1.3.0 ← 1.3.9 ← 1.4.0. الـ BUILD (versionCode) بيزيد واحد كل بناء. */
-  var VERSION = '1.3.0';
-  var BUILD = 16;
+  var VERSION = '1.3.1';
+  var BUILD = 17;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.3.1', d: '30 ديسمبر 2026', items: [
+      'مربع قص الصورة بقى بإيدك بالكامل: اسحب الضلع اليمين أو الشمال أو اللي فوق أو اللي تحت، أو أي ركن، أو اسحب من النص عشان تنقل المربع. وفي زرار «الكل» لو عايز الصورة كلها',
+      '«رقم البوليصة» بقى «بوليصة الشحن» زي الورقة، و«المبلغ» بقى «قيمة المستند»',
+      'خانات جديدة زي الورقة بالحرف: رقم الشحنة، عدد، المنطقة، العنوان، اسم المستلم، رقم الليدر، ملاحظات البوليصة — تحت «تفاصيل البوليصة»',
+      'القراءة بقت خانة خانة: التطبيق بيلاقي عنوان الأعمدة في الورقة ويقص الصورة على الأعمدة دي، وكل خانة بتتقرا لوحدها باللغة اللي تنفعها (أرقام إنجليزي، أسماء عربي) — فمفيش أرقام بتتداخل تاني',
+      'شاشة القراءة بقت بتوريك كل خانة في مكانها، وبتقولك أنهي خانات مقدرش يقراها بدل ما تحط قيمة غلط'
+    ]},
     { v: '1.3.0', d: '29 ديسمبر 2026', items: [
       'اللوجو بقى الصندوق الأيزومترك: أيقونة التطبيق بكل المقاسات (وعلى الشاشة الرئيسية)، والأيقونة التكيفية، وشاشة البداية، وعلامة الهيدر',
       'شاشة البداية: السطر الأخير «Made by Ismail Ahmed» إنجليزي بالكامل'
@@ -253,6 +260,13 @@
       id: String(o.id || uid()),
       date: /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : todayKey(),
       waybill: String(o.waybill || '').slice(0, 40),
+      shipment: String(o.shipment || '').slice(0, 40),
+      qty: String(o.qty || '').slice(0, 10),
+      area: String(o.area || '').slice(0, 60),
+      address: String(o.address || '').slice(0, 160),
+      recipient: String(o.recipient || '').slice(0, 80),
+      leader: String(o.leader || '').slice(0, 20),
+      bnotes: String(o.bnotes || '').slice(0, 160),
       phone: String(o.phone || '').slice(0, 20),
       customer: String(o.customer || '').slice(0, 80),
       amount: Math.max(0, num(o.amount, 0)),
@@ -517,7 +531,8 @@
   function openOrder(id) {
     var o = id ? S.orders.filter(function (x) { return x.id === id; })[0] : null;
     draft = o ? JSON.parse(JSON.stringify(o)) : {
-      id: null, date: dayKey, waybill: '', customer: '', phone: '', amount: 0,
+      id: null, date: dayKey, waybill: '', shipment: '', qty: '', area: '', address: '',
+      recipient: '', leader: '', bnotes: '', customer: '', phone: '', amount: 0,
       pay: 'cash', cash: 0, fawry: 0, delivered: true, note: '', photo: '', ts: Date.now()
     };
     if (!draft.photo) draft.photo = '';
@@ -527,6 +542,18 @@
     $('f-customer').value = draft.customer;
     $('f-phone').value = draft.phone || '';
     $('f-note').value = draft.note;
+    $('f-shipment').value = draft.shipment || '';
+    $('f-qty').value = draft.qty || '';
+    $('f-area').value = draft.area || '';
+    $('f-address').value = draft.address || '';
+    $('f-recipient').value = draft.recipient || '';
+    $('f-leader').value = draft.leader || '';
+    $('f-bnotes').value = draft.bnotes || '';
+    var more = $('more-box');
+    if (more) {
+      more.open = !!(draft.shipment || draft.qty || draft.area || draft.address
+        || draft.recipient || draft.leader || draft.bnotes);
+    }
     amt = draft.amount ? String(draft.amount) : '';
     paintAmount();
     var parts = splitParts(draft);
@@ -641,6 +668,13 @@
       id: draft.id || uid(),
       date: draft.date,
       waybill: $('f-waybill').value.trim(),
+      shipment: $('f-shipment').value.trim(),
+      qty: $('f-qty').value.trim(),
+      area: $('f-area').value.trim(),
+      address: $('f-address').value.trim(),
+      recipient: $('f-recipient').value.trim(),
+      leader: $('f-leader').value.trim(),
+      bnotes: $('f-bnotes').value.trim(),
       customer: $('f-customer').value.trim(),
       phone: $('f-phone').value.trim(),
       amount: amount,
@@ -776,34 +810,60 @@
   }
 
   function openOcr(res) {
-    $('ocr-waybill').value = res.waybill || '';
-    $('ocr-customer').value = res.name || '';
-    $('ocr-phone').value = res.phone || '';
-    $('ocr-amount').value = res.amount || '';
+    var f = res.fields || res;
+    var set = function (id, v) { var el = $(id); if (el) el.value = v || ''; };
+    set('ocr-waybill', f.waybill);
+    set('ocr-customer', f.name);
+    set('ocr-phone', f.phone);
+    set('ocr-amount', f.amount);
+    set('ocr-shipment', f.shipment);
+    set('ocr-qty', f.qty);
+    set('ocr-area', f.area);
+    set('ocr-address', f.address);
+    set('ocr-recipient', f.recipient);
+    set('ocr-leader', f.leader);
+    set('ocr-notes', f.notes);
     $('ocr-raw').textContent = res.raw || '';
     $('ocr-raw').hidden = true;
     $('ocr-raw-toggle').textContent = 'شوف النص اللي اتقرأ';
     if (draft && draft.photo) $('ocr-img').src = photoUrl(draft.photo);
     var missing = [];
-    if (!res.waybill) missing.push('رقم البوليصة');
-    if (!res.name) missing.push('الاسم');
-    if (!res.phone) missing.push('رقم الفون');
-    if (!res.amount) missing.push('المبلغ');
-    $('ocr-note').textContent = missing.length
+    if (!f.waybill) missing.push('بوليصة الشحن');
+    if (!f.name) missing.push('اسم العميل');
+    if (!f.phone) missing.push('رقم الفون');
+    if (!f.amount) missing.push('قيمة المستند');
+    var note = '';
+    if (res.layout === 'columns') {
+      note = 'قرأت الورقة عمود عمود' + (res.cols ? ' (' + res.cols.split('|').join(' · ') + ')' : '') + '. ';
+    } else {
+      note = 'مشفتش عنوان الأعمدة في الصورة، فقريت النص كله وحاولت أطلّع منه اللي أقدر عليه. ';
+    }
+    note += missing.length
       ? 'مقدرتش أقرا: ' + missing.join('، ') + '. كمّلها بإيدك، أو عدّل اللي اتقرا.'
-      : 'دي اللي قرأته من الصورة. راجع الأرقام قبل الحفظ.';
+      : 'راجع الخانات قبل الحفظ.';
+    $('ocr-note').textContent = note;
     openSheet('ocr-sheet');
   }
 
   function applyOcr() {
-    var wb = $('ocr-waybill').value.trim();
-    var nm = $('ocr-customer').value.trim();
-    var ph = $('ocr-phone').value.trim();
+    var setIf = function (id, v) { if (v) $(id).value = v; };
+    setIf('f-waybill', $('ocr-waybill').value.trim());
+    setIf('f-customer', $('ocr-customer').value.trim());
+    setIf('f-phone', $('ocr-phone').value.trim());
+    setIf('f-shipment', $('ocr-shipment').value.trim());
+    setIf('f-qty', $('ocr-qty').value.trim());
+    setIf('f-area', $('ocr-area').value.trim());
+    setIf('f-address', $('ocr-address').value.trim());
+    setIf('f-recipient', $('ocr-recipient').value.trim());
+    setIf('f-leader', $('ocr-leader').value.trim());
+    setIf('f-bnotes', $('ocr-notes').value.trim());
     var am = $('ocr-amount').value.trim().replace(/,/g, '');
-    if (wb) $('f-waybill').value = wb;
-    if (nm) $('f-customer').value = nm;
-    if (ph) $('f-phone').value = ph;
     if (am && Number(am) > 0) { amt = String(Number(am)); paintAmount(); }
+    var more = $('more-box');
+    if (more && ($('f-shipment').value || $('f-area').value || $('f-address').value
+      || $('f-recipient').value || $('f-leader').value || $('f-bnotes').value)) {
+      more.open = true;
+    }
     closeSheet('ocr-sheet');
     toast('القيم اتكتبت — راجعها قبل الحفظ');
   }

@@ -588,7 +588,7 @@ public class MainActivity extends Activity {
             return;
         }
 
-        // Whatever was taken or picked goes through «قصّ السطر» first: the rep
+        // Whatever was taken or picked goes through «قصّ الصورة» first: the rep
         // drags the band onto one customer line and only that strip is kept.
         if (tmp != null) cropTmp = tmp;
         try {

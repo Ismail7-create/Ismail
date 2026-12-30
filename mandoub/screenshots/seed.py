@@ -93,12 +93,21 @@ SEED = """(function(){
     listPhotos: function(){ return '[\\"demo.jpg\\"]'; },
     pick: function(){},
     deletePhoto: function(){},
-    // the stand-in reading of the demo strip
+    // the stand-in reading of the demo strip: the new cell-by-cell shape
     ocr: function(name, tok){
       setTimeout(function(){
-        window.MandoubPhoto.onOcr(tok, {ok:true, found:true, waybill:'45231',
-          name:'أحمد سيد', phone:'01012345678', amount:'1250.00',
-          raw:'45231 أحمد سيد 01012345678 1,250.00'});
+        window.MandoubPhoto.onOcr(tok, {ok:true, found:true, layout:'columns',
+          cols:'بوليصة الشحن|قيمة المستند|عدد|الاسم|المنطقة|العنوان|التليفون|ملاحظات البوليصة|رقم الليدر',
+          fields:{waybill:'100316112146', shipment:'101942071627', amount:'5005.05',
+            qty:'1', name:'شحنة رجب محمود محمد', recipient:'حسين حسن حسين',
+            area:'1', address:'النقاهي الهضبة الوسطى الحي الثاني طلعت السلايب عند مسجد',
+            phone:'01130522683', leader:'01096033',
+            notes:'ممكن يجي لي يوم الاربعاء', date:'2026-12-30',
+            courier:'محمد حميد صالح عبدالله'},
+          conf:{waybill:88, amount:91, phone:93, name:74},
+          waybill:'100316112146', name:'شحنة رجب محمود محمد', phone:'01130522683',
+          amount:'5005.05',
+          raw:'بوليصة الشحن 100316112146 قيمة المستند 5005.05 الاسم شحنة رجب محمود محمد التليفون 01130522683'});
       }, 120);
     },
     checkUpdate: function(){},
@@ -159,6 +168,25 @@ SEED = """(function(){
       setTimeout(showSplash, 900);
       setTimeout(showSplash, 2000);
       setTimeout(showSplash, 3200);
+    } else if (shot === 'more') {
+      document.getElementById('tab-add').click();
+      setTimeout(function(){
+        document.getElementById('f-waybill').value = '100316112146';
+        document.getElementById('f-customer').value = 'شحنة رجب محمود محمد';
+        document.getElementById('f-shipment').value = '101942071627';
+        document.getElementById('f-qty').value = '1';
+        document.getElementById('f-area').value = '1';
+        document.getElementById('f-address').value = 'النقاهي الهضبة الوسطى الحي الثاني طلعت السلايب';
+        document.getElementById('f-recipient').value = 'حسين حسن حسين';
+        document.getElementById('f-leader').value = '01096033';
+        document.getElementById('f-bnotes').value = 'ممكن يجي لي يوم الاربعاء';
+        var m = document.getElementById('more-box');
+        if (m) m.open = true;
+      }, 150);
+      setTimeout(function(){
+        var sb = document.querySelector('#order-sheet .sheet-body');
+        if (sb) sb.scrollTop = sb.scrollHeight;
+      }, 600);
     } else if (shot === 'add') {
       document.getElementById('tab-add').click();
       setTimeout(function(){
