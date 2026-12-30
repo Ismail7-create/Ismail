@@ -4,7 +4,7 @@ Android app for a delivery rep (مندوب توصيل): records the day's orders
 collected, the commission and the day's expenses, and adds them up for the month.
 Arabic, RTL, big buttons, and it works with no network at all.
 
-- Package `com.ismail.mandoub`, versionName `1.3.6`, versionCode `22`, minSdk 21, targetSdk 34.
+- Package `com.ismail.mandoub`, versionName `1.3.7`, versionCode `23`, minSdk 21, targetSdk 34.
 - **Reading the sheet (OCR).** Tesseract 5 with two models inside the APK
   (`assets/tessdata/ara.traineddata` + `eng.traineddata`), copied into the
   app's private folder on first use. The sheet is the same printed form every

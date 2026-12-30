@@ -185,6 +185,35 @@ document.documentElement.setAttribute("data-theme",v);}catch(e){document.documen
     </div>
   </div>
 
+  <div class="sect">التصدير</div>
+  <div class="card compact">
+    <div class="set-line">
+      <div class="set-line-txt">
+        <b>تصدير الأوردرات</b>
+        <small>ملف CSV يفتح في Excel — ابعته للمدير أو احتفظ بيه</small>
+      </div>
+    </div>
+    <div class="btn-row tight">
+      <button class="primary-btn small" id="export-orders">صدّر الأوردرات</button>
+    </div>
+    <div class="hint" id="export-hint"></div>
+  </div>
+
+  <div class="sect">القفل والنسخ التلقائي</div>
+  <div class="card rows">
+    <div class="srow">
+      <span>قفل التطبيق</span>
+      <button class="ghost-btn small" id="lock-open">إعداد</button>
+    </div>
+    <div class="srow">
+      <span>آخر نسخة احتياطية تلقائية</span>
+      <b class="muted" id="auto-backup-line">—</b>
+    </div>
+    <div class="srow">
+      <button class="ghost-btn small wide" id="backup-now">اعمل نسخة احتياطية دلوقتي</button>
+    </div>
+  </div>
+
   <div class="sect">التحديثات</div>
   <div class="card rows">
     <div class="srow">
@@ -209,10 +238,11 @@ document.documentElement.setAttribute("data-theme",v);}catch(e){document.documen
     <div class="about-text">تطبيق مندوب التوصيل: بيسجّل الأوردرات ويحسب اليومية والعمولة والمصاريف، ويقرا بوليصة الشحن من صورة — خانة خانة من مكانها في الورقة. شغّال أوفلاين بالكامل.</div>
     <button type="button" class="wabtn" id="wa-contact">تواصل معايا على واتساب</button>
     <button type="button" class="wabtn" id="privacy-open">سياسة الخصوصية</button>
+    <button type="button" class="wabtn" id="privacy-link">سياسة الخصوصية على النت (لينك عام)</button>
     <button type="button" class="aboutlink" id="license-open">حقوق الملكية والترخيص</button>
     <div class="cright">© ٢٠٢٦ م/ إسماعيل أحمد — كل الحقوق محفوظة</div>
   </div>
-  <div class="verline">الإصدار <b id="about-version">1.3.6</b></div>
+  <div class="verline">الإصدار <b id="about-version">1.3.7</b></div>
 
   <div class="sect">البيانات</div>
   <div class="endrow">
@@ -237,11 +267,12 @@ document.documentElement.setAttribute("data-theme",v);}catch(e){document.documen
 
         <div class="doc-h2">إيه اللي بيتخزن على فونك</div>
         <ul class="doc-list">
-          <li>الأوردرات: بوليصة الشحن، الاسم، رقم الفون، قيمة المستند، طريقة الدفع، الملاحظات، والتاريخ. وتحت «تفاصيل البوليصة»: رقم الشحنة، عدد الكراتين، المنطقة، العنوان، اسم اللي سلّم، رقم الليدر، وملاحظات البوليصة.</li>
+          <li>الأوردرات: بوليصة الشحن، الاسم، رقم الفون (والرقم التاني لو موجود)، قيمة المستند، طريقة الدفع، الملاحظات، والتاريخ. وتحت «تفاصيل البوليصة»: عدد الكراتين، المنطقة، العنوان، اسم اللي سلّم، رقم الليدر، وملاحظات البوليصة.</li>
           <li>المصاريف: المبلغ والنوع والتاريخ والملاحظة.</li>
           <li>صورة سطر واحد لكل أوردر انت اللي صورتها وقصّيتها.</li>
           <li>إعداداتك: نسبة العمولة.</li>
           <li>كود النسخة الاحتياطية، وده انت اللي بتنشره فين ما تحب. احنا مش بنشوفه.</li>
+          <li>الرقم السري لقفل التطبيق، محفوظ مشفّر (بصمة رقمية) على فونك — التطبيق نفسه مش بيعرف الرقم.</li>
         </ul>
         <p>كل ده موجود في ذاكرة التطبيق على الجهاز بس. مفيش سيرفر بنخصه، ومفيش نسخة من بياناتك عندنا.</p>
 
@@ -256,7 +287,14 @@ document.documentElement.setAttribute("data-theme",v);}catch(e){document.documen
         <ul class="doc-list">
           <li><b>الإنترنت:</b> عشان التحقق من التحديثات وتنزيل النسخة الجديدة بس.</li>
           <li><b>تثبيت التطبيقات:</b> عشان التطبيق يثبت التحديث اللي نزّله.</li>
+          <li><b>البصمة:</b> اختيارية — لو فعّلت فتح التطبيق بالبصمة، الفون هو اللي بيتحقق منها والتطبيق بياخد «تم» أو «لأ» بس.</li>
           <li><b>الكاميرا والصور:</b> مفيش صلاحية أصلاً — التصوير بيحصل بتطبيق الكاميرا اللي على فونك، والتطبيق بيستلم الصورة اللي انت وافقت عليها بس.</li>
+        </ul>
+
+        <div class="doc-h2">التصدير والنسخة التلقائية</div>
+        <ul class="doc-list">
+          <li><b>تصدير الأوردرات:</b> لما تدوس «صدّر الأوردرات» التطبيق بيعمل ملف CSV على فونك، وانت اللي بتختار تبعت بيه فين. مفيش حاجة بتتبعت لوحدها.</li>
+          <li><b>النسخة التلقائية:</b> كل أسبوع التطبيق بيحفظ ملف نسخة في مجلد التنزيلات على فونك. الملف على فونك بس.</li>
         </ul>
 
         <div class="doc-h2">الإعلانات والتحليلات والمشاركة</div>
@@ -690,6 +728,28 @@ document.documentElement.setAttribute("data-theme",v);}catch(e){document.documen
     <span>الإعدادات</span>
   </button>
 </nav>
+
+
+<div class="lock-screen" id="lock-screen" hidden>
+  <div class="lock-box">
+    <div class="lock-title">قفل التطبيق</div>
+    <input id="lock-input" type="tel" inputmode="numeric" maxlength="8" placeholder="••••">
+    <div class="hint" id="lock-hint"></div>
+    <button class="primary-btn" id="lock-go">افتح</button>
+    <button class="outline-btn" id="lock-fp" hidden>افتح بالبصمة</button>
+    <button class="ghost-btn small" id="lock-forgot">نسيت الرقم؟</button>
+  </div>
+</div>
+
+<div class="intro" id="intro" hidden>
+  <div class="intro-box">
+    <div class="intro-dots" id="intro-dots">1 / 3</div>
+    <div class="intro-title" id="intro-title">—</div>
+    <div class="intro-text" id="intro-text">—</div>
+    <button class="primary-btn" id="intro-next">التالي</button>
+    <button class="ghost-btn small" id="intro-skip">تخطّي</button>
+  </div>
+</div>
 
 <div class="toast" id="toast" hidden></div>
 <script src="app.js"></script>

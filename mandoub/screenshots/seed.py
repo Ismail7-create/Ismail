@@ -114,7 +114,21 @@ SEED = """(function(){
     },
     checkUpdate: function(){},
     startUpdate: function(){},
-    installUpdate: function(){}
+    installUpdate: function(){},
+    // export / backup / lock, as the real bridge does it
+    saveFile: function(name, text){
+      window.__exported = {name:name, size:(text||'').length, head:(text||'').slice(0,40)};
+      setTimeout(function(){ window.MandoubExport.onResult('{"ok":true}'); }, 20);
+    },
+    saveBackup: function(name, text){
+      window.__backedUp = {name:name, size:(text||'').length};
+      setTimeout(function(){ window.MandoubExport.onBackup('Downloads/' + name); }, 20);
+    },
+    hasFingerprint: function(){ return true; },
+    askFingerprint: function(){
+      setTimeout(function(){ window.MandoubLock.onFingerprint(true); }, 30);
+    },
+    openLink: function(u){ window.__openedLink = u; }
   };
   var DATA = %s;
   try { localStorage.setItem('mandoub.v1', JSON.stringify(DATA)); } catch(e){}

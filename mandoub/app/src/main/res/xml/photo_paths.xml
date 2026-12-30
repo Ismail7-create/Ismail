@@ -6,4 +6,6 @@
     <cache-path name="camera" path="camera/" />
     <!-- the APK that «تحقق من التحديثات» downloads, handed to the installer -->
     <cache-path name="updates" path="updates/" />
+    <!-- the CSV export the rep sends to his manager -->
+    <cache-path name="exports" path="exports/" />
 </paths>

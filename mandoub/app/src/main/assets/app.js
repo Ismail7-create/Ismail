@@ -7,10 +7,17 @@
   var STORE = 'mandoub.v1';
   /* ترقيم الإصدارات: الرقم الأخير من 0 لـ9 وبس، وبعد 9 يزيد اللي قبله ويبدأ من 0
      مثال: 1.3.0 ← 1.3.9 ← 1.4.0. الـ BUILD (versionCode) بيزيد واحد كل بناء. */
-  var VERSION = '1.3.6';
-  var BUILD = 22;
+  var VERSION = '1.3.7';
+  var BUILD = 23;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.3.7', d: '30 ديسمبر 2026', items: [
+      'تصدير الأوردرات لملف CSV يفتح في Excel — تبعته للمدير أو تحتفظ بيه',
+      'قفل التطبيق برقم سري، وفتح بالبصمة لو الفون فيه بصمة',
+      'نسخة احتياطية تلقائية كل أسبوع في مجلد التنزيلات',
+      'شاشة تعريف من ٣ خطوات أول مرة تفتح التطبيق',
+      'لينك سياسة الخصوصية على النت من جوه الإعدادات'
+    ]},
     { v: '1.3.6', d: '30 ديسمبر 2026', items: [
       'زر «أوردر» رجع يفتح شاشة الأوردر — كان بيقف لأن خانة رقم الفون التاني مكانتش موجودة في الفورم',
       'خانة «رقم الفون التاني» بقت في شاشة الأوردر كمان، مش في شاشة القراءة بس'
@@ -523,6 +530,7 @@
   function renderSettings() {
     $('rate-input').value = String(S.rate);
     $('about-version').textContent = VERSION;
+    paintLockLines();
     var pv = $('privacy-ver');
     if (pv) pv.textContent = VERSION;
     rateHint();
@@ -533,6 +541,199 @@
     var pct = round2(S.rate / 10);
     h.textContent = 'يعني ' + pct + '% من كل تحصيل. مثال: 10,000 ج.م تحصيل = ' + fmt(10000 * S.rate / 1000) + ' ج.م عمولة.';
     h.className = 'hint';
+  }
+
+
+  /* ---------------- app lock ---------------- */
+  var LK = (function () {
+    try { return JSON.parse(localStorage.getItem('mandoub.lock') || '{}') || {}; } catch (e) { return {}; }
+  })();
+  var unlocked = false, lockMode = 'unlock';
+
+  function saveLock() {
+    try { localStorage.setItem('mandoub.lock', JSON.stringify(LK)); } catch (e) {}
+  }
+  function pinHash(p) {
+    var h = 2166136261, str = 'mandoub|' + p;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = (h * 16777619) >>> 0;
+    }
+    return ('0000000' + h.toString(16)).slice(-8);
+  }
+  function hasFp() {
+    try { return !!(NATIVE && NATIVE.hasFingerprint && NATIVE.hasFingerprint()); } catch (e) { return false; }
+  }
+  function paintLockLines() {
+    var b = $('lock-open');
+    if (b) b.textContent = LK.on ? 'مقفول — إلغاء' : 'إعداد';
+    var l = $('auto-backup-line');
+    if (l) {
+      var last = Number(localStorage.getItem('mandoub.lastBackup') || 0);
+      l.textContent = last ? dayText(new Date(last)) : 'لسه ماعملتش';
+    }
+  }
+  function dayText(d) {
+    try {
+      return d.getDate() + ' ' + ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو',
+        'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'][d.getMonth()];
+    } catch (e) { return '—'; }
+  }
+  function showLock(mode) {
+    lockMode = mode;
+    var box = $('lock-screen');
+    if (!box) return;
+    $('lock-input').value = '';
+    $('lock-hint').textContent = mode === 'set'
+      ? 'اكتب رقم سري من ٤ أرقام على الأقل' : 'اكتب الرقم السري';
+    $('lock-go').textContent = mode === 'set' ? 'احفظ الرقم' : 'افتح';
+    $('lock-fp').hidden = mode === 'set' || !hasFp();
+    $('lock-forgot').hidden = mode === 'set';
+    box.hidden = false;
+    document.body.style.overflow = 'hidden';
+    setTimeout(function () { try { $('lock-input').focus(); } catch (e) {} }, 200);
+  }
+  function hideLock() {
+    $('lock-screen').hidden = true;
+    document.body.style.overflow = '';
+  }
+  function unlockOk() {
+    unlocked = true;
+    hideLock();
+  }
+  function lockGo() {
+    var pin = String($('lock-input').value || '').replace(/[^0-9]/g, '');
+    if (lockMode === 'set') {
+      if (pin.length < 4) { $('lock-hint').textContent = 'الرقم لازم ٤ أرقام على الأقل'; return; }
+      LK.on = true;
+      LK.hash = pinHash(pin);
+      saveLock();
+      unlocked = true;
+      hideLock();
+      paintLockLines();
+      toast('القفل اتفعّل');
+      return;
+    }
+    if (pinHash(pin) === LK.hash) { unlockOk(); return; }
+    $('lock-hint').textContent = 'الرقم غلط — جرّب تاني';
+    $('lock-input').value = '';
+  }
+  function lockFingerprint() {
+    if (NATIVE && NATIVE.askFingerprint) NATIVE.askFingerprint();
+    else $('lock-hint').textContent = 'البصمة مش متاحة على الجهاز ده';
+  }
+  function lockForgot() {
+    $('lock-hint').textContent = hasFp()
+      ? 'افتح بالبصمة، أو استعيد نسخة احتياطية على تثبيت جديد بالكود اللي حفظته.'
+      : 'الرقم مش بيتبعت لحد. لو نسيته: ثبّت التطبيق من جديد واستعيد بالكود اللي حفظته.';
+  }
+  function maybeLock() {
+    if (LK.on && !unlocked) showLock('unlock');
+  }
+  window.MandoubLock = {
+    onFingerprint: function (ok) {
+      if (ok) { unlockOk(); return; }
+      $('lock-hint').textContent = 'البصمة مافتحتش — اكتب الرقم';
+    }
+  };
+
+  /* ---------------- export + automatic backup ---------------- */
+  function csvCell(v) {
+    var t = v === null || v === undefined ? '' : String(v);
+    if (/[",\n\r]/.test(t)) t = '"' + t.replace(/"/g, '""') + '"';
+    return t;
+  }
+  function ordersCsv() {
+    var head = ['التاريخ', 'بوليصة الشحن', 'الاسم', 'الفون', 'الفون التاني', 'المنطقة', 'العنوان',
+      'عدد الكراتين', 'قيمة المستند', 'الدفع', 'كاش', 'فوري', 'ملحوظة', 'اسم اللي سلّم',
+      'الليدر', 'ملاحظات البوليصة'];
+    var rows = [head.map(csvCell).join(',')];
+    S.orders.slice().sort(function (a, b) {
+      return String(a.date) < String(b.date) ? -1 : 1;
+    }).forEach(function (o) {
+      var p = splitParts(o);
+      rows.push([o.date, o.waybill, o.customer, o.phone, o.phone2, o.area, o.address,
+        o.qty, o.amount,
+        o.pay === 'split' ? 'كاش + فوري' : (o.pay === 'fawry' ? 'فوري' : 'كاش'),
+        p.cash, p.fawry, o.note, o.deliveredBy, o.leader, o.bnotes].map(csvCell).join(','));
+    });
+    return '\ufeff' + rows.join('\r\n') + '\r\n';
+  }
+  function exportOrders() {
+    var text = ordersCsv();
+    var name = 'mandoub-' + todayKey() + '.csv';
+    var hint = $('export-hint');
+    if (!S.orders.length) { if (hint) hint.textContent = 'مفيش أوردرات تتصدّر'; return; }
+    if (NATIVE && NATIVE.saveFile) {
+      NATIVE.saveFile(name, text);
+      if (hint) hint.textContent = 'اختار التطبيق اللي هتبعت بيه الملف…';
+      return;
+    }
+    try {
+      var blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      if (hint) hint.textContent = 'الملف اتنزّل';
+    } catch (e) {
+      if (hint) hint.textContent = 'مش قادر أعمل الملف';
+    }
+  }
+  function autoBackup(force) {
+    var week = 7 * 24 * 60 * 60 * 1000;
+    var last = Number(localStorage.getItem('mandoub.lastBackup') || 0);
+    if (!force && Date.now() - last < week) return false;
+    if (!S.orders.length) return false;
+    if (!(NATIVE && NATIVE.saveBackup)) return false;
+    NATIVE.saveBackup('mandoub-backup-' + todayKey() + '.csv', ordersCsv());
+    return true;
+  }
+  window.MandoubExport = {
+    onResult: function (json) {
+      var r = null;
+      try { r = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { r = null; }
+      var hint = $('export-hint');
+      if (hint) hint.textContent = r && r.ok ? 'الملف جاهز — اختار تبعت بيه فين' : 'مش قادر أكتب الملف';
+    },
+    onBackup: function (path) {
+      var p = String(path || '');
+      if (!p) return;
+      try { localStorage.setItem('mandoub.lastBackup', String(Date.now())); } catch (e) {}
+      paintLockLines();
+      toast('نسخة احتياطية اتحفظت');
+    }
+  };
+
+  /* ---------------- first run intro ---------------- */
+  var INTRO = [
+    { t: '١. صوّر البوليصة', d: 'اضغط «أوردر» → صورة الأوردر → صوّر سطر الشحنة من الورقة. التطبيق بيقرا الخانات لوحده.' },
+    { t: '٢. راجع الخانات', d: 'كل خانة في مكانها زي الورقة: البوليصة، العدد، الاسم، المنطقة، العنوان، الملاحظات، والتليفون. صحّح أي حاجة بصباعك.' },
+    { t: '٣. احفظ', d: 'اضغط «حفظ الأوردر» — اليومية والعمولة بتتحسب على طول، والنسخة الاحتياطية بتتحفظ لوحدها كل أسبوع.' }
+  ];
+  var introStep = 0;
+  function paintIntro() {
+    var s = INTRO[introStep];
+    $('intro-title').textContent = s.t;
+    $('intro-text').textContent = s.d;
+    $('intro-dots').textContent = 'الخطوة ' + (introStep + 1) + ' من ' + INTRO.length;
+    $('intro-next').textContent = introStep === INTRO.length - 1 ? 'يلا بينا' : 'التالي';
+  }
+  function showIntro() {
+    try { if (localStorage.getItem('mandoub.intro') === '1') return; } catch (e) { return; }
+    introStep = 0;
+    paintIntro();
+    $('intro').hidden = false;
+  }
+  function introNext() {
+    if (introStep < INTRO.length - 1) { introStep++; paintIntro(); return; }
+    endIntro();
+  }
+  function endIntro() {
+    try { localStorage.setItem('mandoub.intro', '1'); } catch (e) {}
+    $('intro').hidden = true;
   }
 
   /* ---------------- navigation ---------------- */
@@ -1467,6 +1668,32 @@
       else updateAction();
     });
     on('splash', 'click', hideSplash);
+    on('export-orders', 'click', exportOrders);
+    on('lock-open', 'click', function () {
+      if (LK.on) {
+        confirmAsk('تقفل قفل التطبيق؟', 'هتشيل الرقم السري، والتطبيق هيفتح على طول.', function () {
+          LK.on = false; LK.hash = ''; saveLock(); paintLockLines(); toast('القفل اتشال');
+        });
+      } else {
+        showLock('set');
+      }
+    });
+    on('backup-now', 'click', function () {
+      if (!S.orders.length) { toast('مفيش أوردرات تتحفظ'); return; }
+      if (!(NATIVE && NATIVE.saveBackup)) { toast('النسخة التلقائية على الفون بس'); return; }
+      autoBackup(true);
+    });
+    on('lock-go', 'click', lockGo);
+    on('lock-fp', 'click', lockFingerprint);
+    on('lock-forgot', 'click', lockForgot);
+    on('lock-input', 'keydown', function (e) { if (e.key === 'Enter') lockGo(); });
+    on('intro-next', 'click', introNext);
+    on('intro-skip', 'click', endIntro);
+    on('privacy-link', 'click', function () {
+      var url = 'https://ismail7-create.github.io/Ismail/mandoub/privacy.html';
+      if (NATIVE && NATIVE.openLink) NATIVE.openLink(url);
+      else window.open(url, '_blank');
+    });
     on('make-backup', 'click', makeBackup);
     on('copy-code', 'click', function () {
       var txt = $('backup-box').value;
@@ -1539,6 +1766,9 @@
     step(function () { go('home'); });
     step(function () { setTimeout(hideSplash, 2400); });
     step(maybeWhatsNew);
+    step(maybeLock);
+    step(function () { setTimeout(showIntro, 300); });
+    step(function () { setTimeout(function () { autoBackup(false); }, 1500); });
     // the update check is never on the way in: it runs later, in the
     // background, and goes quiet when there is no network
     step(function () {
@@ -1558,6 +1788,9 @@
     go: go, openOrder: openOrder, openExpense: openExpense,
     state: function () { return S; },
     photo: function (name) { setDraftPhoto(name); },
+    lockState: function () { return { on: !!LK.on, unlocked: unlocked }; },
+    lockNow: function () { unlocked = false; showLock('unlock'); },
+    csv: function () { return ordersCsv(); },
     reload: function () { load(); renderHome(); renderMonth(); renderExpenses(); renderSettings(); }
   };
 })();

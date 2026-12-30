@@ -16,6 +16,11 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.content.ContentValues;
+import android.hardware.fingerprint.FingerprintManager;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -486,6 +491,182 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        /* ---------------- export, backup, lock ---------------- */
+
+        /**
+         * Writes the export file and hands it to the phone's share sheet, so
+         * the rep can send it to his manager on WhatsApp or keep it.
+         * Answers in window.MandoubExport.onResult(ok, message).
+         */
+        @JavascriptInterface
+        public void saveFile(final String name, final String content) {
+            final String safe = safeFileName(name);
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        File dir = new File(getCacheDir(), "exports");
+                        if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("mkdir");
+                        File f = new File(dir, safe);
+                        OutputStream out = new FileOutputStream(f);
+                        try {
+                            out.write(content.getBytes("UTF-8"));
+                        } finally {
+                            out.close();
+                        }
+                        Uri uri = FileProvider.getUriForFile(MainActivity.this,
+                                getPackageName() + ".photofiles", f);
+                        Intent i = new Intent(Intent.ACTION_SEND);
+                        i.setType(safe.endsWith(".csv") ? "text/csv" : "text/plain");
+                        i.putExtra(Intent.EXTRA_STREAM, uri);
+                        i.putExtra(Intent.EXTRA_SUBJECT, safe);
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(i, "ابعت الملف"));
+                        jsExport("onResult", "{\"ok\":true}");
+                    } catch (Throwable t) {
+                        jsExport("onResult", "{\"ok\":false,\"error\":\"write\"}");
+                    }
+                }
+            });
+        }
+
+        /**
+         * The weekly automatic copy: written quietly into the phone's
+         * Downloads folder, no share sheet. Answers with the saved path.
+         */
+        @JavascriptInterface
+        public void saveBackup(final String name, final String content) {
+            final String safe = safeFileName(name);
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    String path = "";
+                    try {
+                        byte[] bytes = content.getBytes("UTF-8");
+                        if (Build.VERSION.SDK_INT >= 29) {
+                            ContentValues v = new ContentValues();
+                            v.put(MediaStore.Downloads.DISPLAY_NAME, safe);
+                            v.put(MediaStore.Downloads.MIME_TYPE, "text/csv");
+                            v.put(MediaStore.Downloads.IS_PENDING, 1);
+                            Uri uri = getContentResolver()
+                                    .insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                            if (uri == null) throw new Exception("insert");
+                            OutputStream out = getContentResolver().openOutputStream(uri);
+                            if (out == null) throw new Exception("open");
+                            try {
+                                out.write(bytes);
+                            } finally {
+                                out.close();
+                            }
+                            v.clear();
+                            v.put(MediaStore.Downloads.IS_PENDING, 0);
+                            getContentResolver().update(uri, v, null, null);
+                            path = "Downloads/" + safe;
+                        } else {
+                            File dir = new File(getExternalFilesDir(null), "backups");
+                            if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("mkdir");
+                            File f = new File(dir, safe);
+                            OutputStream out = new FileOutputStream(f);
+                            try {
+                                out.write(bytes);
+                            } finally {
+                                out.close();
+                            }
+                            path = f.getAbsolutePath();
+                        }
+                    } catch (Throwable t) {
+                        path = "";
+                    }
+                    jsExport("onBackup", JSONObject.quote(path));
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean hasFingerprint() {
+            try {
+                if (Build.VERSION.SDK_INT < 23) return false;
+                FingerprintManager fm = (FingerprintManager)
+                        getSystemService(FINGERPRINT_SERVICE);
+                return fm != null && fm.isHardwareDetected() && fm.hasEnrolledFingerprints();
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+
+        /** The phone's own fingerprint prompt; answers in MandoubLock.onFingerprint. */
+        @JavascriptInterface
+        public void askFingerprint() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        FingerprintManager fm = (FingerprintManager)
+                                getSystemService(FINGERPRINT_SERVICE);
+                        if (fm == null || !fm.isHardwareDetected() || !fm.hasEnrolledFingerprints()) {
+                            jsLock(false);
+                            return;
+                        }
+                        fingerprintSignal = new CancellationSignal();
+                        fm.authenticate(null, fingerprintSignal, 0,
+                                new FingerprintManager.AuthenticationCallback() {
+                                    @Override
+                                    public void onAuthenticationSucceeded(
+                                            FingerprintManager.AuthenticationResult result) {
+                                        jsLock(true);
+                                    }
+
+                                    @Override
+                                    public void onAuthenticationError(int code, CharSequence msg) {
+                                        jsLock(false);
+                                    }
+                                }, new Handler(Looper.getMainLooper()));
+                    } catch (Throwable t) {
+                        jsLock(false);
+                    }
+                }
+            });
+        }
+    }
+
+    private CancellationSignal fingerprintSignal;
+
+    /** A file name the phone's storage accepts, from a name the page made. */
+    private static String safeFileName(String name) {
+        String n = name == null ? "" : name.trim();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < n.length() && sb.length() < 80; i++) {
+            char c = n.charAt(i);
+            if (Character.isLetterOrDigit(c) || c == '.' || c == '-' || c == '_') sb.append(c);
+            else if (c == ' ') sb.append('-');
+        }
+        String out = sb.toString();
+        if (out.isEmpty()) out = "mandoub.csv";
+        if (out.indexOf('.') < 0) out = out + ".csv";
+        return out;
+    }
+
+    private void jsExport(String fn, String arg) {
+        final String js = "window.MandoubExport && window.MandoubExport." + fn + "(" + arg + ");";
+        runJs(js);
+    }
+
+    private void jsLock(final boolean ok) {
+        final String js = "window.MandoubLock && window.MandoubLock.onFingerprint(" + ok + ");";
+        runJs(js);
+    }
+
+    private void runJs(final String js) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (web != null) web.evaluateJavascript(js, null);
+                } catch (Throwable ignored) {
+                }
+            }
+        });
     }
 
     private void startPick(String kind, String token) {
