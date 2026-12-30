@@ -40,6 +40,7 @@ final class SheetParser {
     static final String AREA = "area";
     static final String ADDRESS = "address";
     static final String PHONE = "phone";
+    static final String PHONE2 = "phone2";
     static final String NOTES = "notes";
     static final String LEADER = "leader";
 
@@ -67,7 +68,14 @@ final class SheetParser {
             String key = keyOf(e.getKey());
             if (key == null) continue;
             String value = clean(key, e.getValue());
-            if (value != null && !value.isEmpty() && !out.containsKey(key)) out.put(key, value);
+            if (value == null || value.isEmpty()) continue;
+            if (PHONE.equals(key) && value.contains(" / ")) {
+                String[] parts = value.split(" / ");
+                if (!out.containsKey(PHONE)) out.put(PHONE, parts[0]);
+                if (parts.length > 1 && !out.containsKey(PHONE2)) out.put(PHONE2, parts[1]);
+                continue;
+            }
+            if (!out.containsKey(key)) out.put(key, value);
         }
         return out;
     }

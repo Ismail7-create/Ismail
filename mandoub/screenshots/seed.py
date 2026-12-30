@@ -99,10 +99,10 @@ SEED = """(function(){
         window.MandoubPhoto.onOcr(tok, {ok:true, found:true, layout:'columns',
           cols:'بوليصة الشحن|قيمة المستند|عدد الكراتين|الإسم|المنطقة|العنوان|التليفون|ملاحظات البوليصة',
           rows:14,
-          fields:{waybill:'100316112146', shipment:'101942071627', amount:'5005.05',
+          fields:{waybill:'100316112146', amount:'5005.05',
             cartons:'1', name:'غاده رجب محمود محمد',
             area:'المقطم', address:'المقطم الهضبة الوسطى الحي الثاني طلعت السلايب عند مسجد قوره الاتصال قبلها بنص ساعه',
-            phone:'01130522683 / 01130522683',
+            phone:'01130522683', phone2:'01130522683',
             notes:'ممكن يجي لي يوم الاربعاء', date:'2026-12-30',
             rep:'محمد حميد صالح عبدالله', driver:'حسين حسن حسين',
             totalNet:'59190.00', totalBills:'49', totalParcels:'64'},
@@ -175,7 +175,6 @@ SEED = """(function(){
       setTimeout(function(){
         document.getElementById('f-waybill').value = '100316112146';
         document.getElementById('f-customer').value = 'شحنة رجب محمود محمد';
-        document.getElementById('f-shipment').value = '101942071627';
         document.getElementById('f-qty').value = '1';
         document.getElementById('f-area').value = '1';
         document.getElementById('f-address').value = 'النقاهي الهضبة الوسطى الحي الثاني طلعت السلايب';

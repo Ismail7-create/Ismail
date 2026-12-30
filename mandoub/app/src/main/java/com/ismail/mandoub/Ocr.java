@@ -171,7 +171,7 @@ final class Ocr {
             List<Word> words = new ArrayList<>(araWords);
             List<Word> engWords = pass(page, false, PSM_SINGLE_BLOCK);
             addNumbers(words, engWords);
-            Layout layout = Layout.build(words);
+            Layout layout = Layout.build(words, page);
             int rows = 0;
             if (layout != null) {
                 rows = layout.fill(f, page);
@@ -192,6 +192,7 @@ final class Ocr {
             fields.put("area", f.area);
             fields.put("address", f.address);
             fields.put("phone", f.phone);
+            fields.put("phone2", f.phone2);
             fields.put("notes", f.notes);
             fields.put("rep", f.rep);
             fields.put("driver", f.driver);
@@ -474,6 +475,16 @@ final class Ocr {
      */
     private static String cellText(Bitmap page, int x0, int y0, int x1, int y1,
                                    boolean arabic, String whitelist) {
+        return cellText(page, x0, y0, x1, y1, arabic, whitelist, false);
+    }
+
+    /**
+     * Reads one cell. A cell whose text wraps onto a second line is read as a
+     * block, so both lines come back and are joined in reading order; a
+     * single-line cell is read as a line, which is far more accurate.
+     */
+    private static String cellText(Bitmap page, int x0, int y0, int x1, int y1,
+                                   boolean arabic, String whitelist, boolean multiLine) {
         int w = page.getWidth(), h = page.getHeight();
         // keep away from the printed rules, they read as 1, 6 or 0
         int insetX = Math.max(2, (x1 - x0) / 40);
@@ -491,14 +502,23 @@ final class Ocr {
             if (api == null) return "";
             String text;
             synchronized (LOCK) {
-                api.setPageSegMode(PSM_SINGLE_LINE);
+                api.setPageSegMode(multiLine ? PSM_SINGLE_BLOCK : PSM_SINGLE_LINE);
                 api.setVariable("tessedit_char_whitelist", whitelist == null ? "" : whitelist);
                 api.setImage(cell);
                 text = api.getUTF8Text();
                 api.clear();
                 api.setVariable("tessedit_char_whitelist", "");
             }
-            return text == null ? "" : text.replace('\n', ' ').trim();
+            if (text == null) return "";
+            text = text.replace('\r', '\n');
+            StringBuilder one = new StringBuilder();
+            for (String part : text.split("\n")) {
+                String t = part.trim();
+                if (t.isEmpty()) continue;
+                if (one.length() > 0) one.append(' ');
+                one.append(t);
+            }
+            return one.toString();
         } catch (Throwable t) {
             return "";
         } finally {
@@ -525,7 +545,7 @@ final class Ocr {
 
     private static final class Fields {
         String waybill = "", shipment = "", amount = "", cartons = "", name = "";
-        String area = "", address = "", phone = "", notes = "", date = "";
+        String area = "", address = "", phone = "", phone2 = "", notes = "", date = "";
         String rep = "", driver = "", totalNet = "", totalBills = "", totalParcels = "";
         float cWaybill = -1, cShipment = -1, cAmount = -1, cCartons = -1, cName = -1;
         float cArea = -1, cAddress = -1, cPhone = -1, cNotes = -1, cRep = -1, cDriver = -1;
@@ -609,8 +629,8 @@ final class Ocr {
                 Col.PHONE, Col.NOTES, Col.OTHER, Col.OTHER, Col.OTHER, Col.OTHER
         };
         private static final double[] WIDTH = {
-                0.0914, 0.1168, 0.0508, 0.1015, 0.0533, 0.2411,
-                0.0761, 0.0964, 0.0406, 0.0431, 0.0482, 0.0406
+                0.11045, 0.14115, 0.06139, 0.12266, 0.06441, 0.29136,
+                0.09196, 0.11662, 0.0, 0.0, 0.0, 0.0
         };
 
         final List<Word> words;
@@ -625,13 +645,71 @@ final class Ocr {
             this.rows = rows;
         }
 
-        static Layout build(List<Word> words) {
-            if (words.size() < 8) return null;
+        static Layout build(List<Word> words, Bitmap page) {
+            if (words.size() < 4) return null;
             List<List<Word>> rows = groupLines(words);
-            if (rows.size() < 2) return null;
+            if (rows.isEmpty()) return null;
             Layout l = new Layout(words, rows);
-            if (!l.fitColumns()) return null;
-            return l;
+            if (l.fitColumns()) return l;
+            // no readable titles: the rep cropped one line, so take the
+            // geometry from the line's own ink
+            if (l.fitFromInk(page)) return l;
+            return null;
+        }
+
+        /**
+         * The picture is one customer line: its ink runs from the waybill on
+         * the right to the last printed column on the left, which is the same
+         * span as the table. The form's fixed widths then give every edge.
+         */
+        private boolean fitFromInk(Bitmap page) {
+            int w = page.getWidth(), h = page.getHeight();
+            int left = w, right = -1;
+            int[] px = new int[w * h];
+            try {
+                page.getPixels(px, 0, w, 0, 0, w, h);
+            } catch (Throwable t) {
+                return false;
+            }
+            for (int y = 0; y < h; y++) {
+                int base = y * w;
+                for (int x = 0; x < w; x++) {
+                    int p = px[base + x];
+                    int g = (((p >> 16) & 0xFF) * 77 + ((p >> 8) & 0xFF) * 151 + (p & 0xFF) * 28) >> 8;
+                    if (g < 120) {
+                        if (x < left) left = x;
+                        if (x > right) right = x;
+                    }
+                }
+            }
+            if (right - left < 200) return false;
+            // the line's ink starts at the waybill and ends at the last
+            // printed column: that span is the table, no padding needed
+            double tableRight = right;
+            double table = right - left;
+            edges = new double[ORDER.length + 1];
+            double cum = 0;
+            edges[0] = tableRight;
+            for (int i = 0; i < ORDER.length; i++) {
+                cum += WIDTH[i];
+                edges[i + 1] = tableRight - cum * table;
+            }
+            // the data row is the one with the most words inside the table
+            int best = -1, bestCount = 0;
+            for (int r = 0; r < rows.size(); r++) {
+                int n = 0;
+                for (Word word : rows.get(r)) {
+                    if (word.cx() >= edges[ORDER.length] && word.cx() <= edges[0]) n++;
+                }
+                if (n > bestCount) {
+                    bestCount = n;
+                    best = r;
+                }
+            }
+            dataRow = best;
+            headerRow = -1;
+            fitted = true;
+            return bestCount >= 2;
         }
 
         /** Fits the form's geometry to the titles it can read in the header row. */
@@ -757,6 +835,32 @@ final class Ocr {
             top = Math.max(0, top - pad);
             bottom = Math.min(page.getHeight() - 1, bottom + pad);
 
+            // A cell can print on two lines: the address and the note often
+            // do. Keep taking the lines under this one while they are still
+            // inside the table and are not the next order's waybill.
+            int lineHeight = Math.max(8, bottom - top - pad);
+            List<Word> band = new ArrayList<>(line);
+            int bottomInk = bottom - pad;
+            for (int r = dataRow + 1; r < rows.size() && band.size() < line.size() * 4; r++) {
+                List<Word> next = rows.get(r);
+                int nTop = Integer.MAX_VALUE, nBottom = 0, inside = 0;
+                boolean nextOrder = false;
+                for (Word w : next) {
+                    nTop = Math.min(nTop, w.top);
+                    nBottom = Math.max(nBottom, w.bottom);
+                    double x = w.cx();
+                    if (x >= edges[ORDER.length] && x <= edges[0]) inside++;
+                    if (x >= edges[1] && x <= edges[0]
+                            && digitsOnly(strip(w.text)).length() >= 6) nextOrder = true;
+                }
+                if (inside < 2 || nextOrder) break;
+                if (nTop - bottomInk > lineHeight) break;     // a blank band
+                bottom = Math.min(page.getHeight() - 1, nBottom + pad);
+                bottomInk = nBottom;
+                band.addAll(next);
+            }
+            boolean multi = bottomInk - top > lineHeight * 1.6;
+
             java.util.Map<String, String> cells = new java.util.LinkedHashMap<>();
             for (int c = 0; c < ORDER.length; c++) {
                 Col col = ORDER[c];
@@ -767,11 +871,12 @@ final class Ocr {
                 boolean numeric = col == Col.WAYBILL || col == Col.VALUE
                         || col == Col.COUNT || col == Col.PHONE;
                 String text = cellText(page, left, top, right, bottom,
-                        !numeric, numeric ? (col == Col.VALUE ? DIGITS_DOT : DIGITS) : null);
+                        !numeric, numeric ? (col == Col.VALUE ? DIGITS_DOT : DIGITS) : null,
+                        multi && !numeric);
                 // the words of the same column, in case the cell came back empty
                 if (text.trim().isEmpty()) {
                     List<Word> in = new ArrayList<>();
-                    for (Word w : line) {
+                    for (Word w : band) {
                         if (w.cx() >= left && w.cx() <= right) in.add(w);
                     }
                     Collections.sort(in, new Comparator<Word>() {
@@ -978,6 +1083,7 @@ final class Ocr {
         if ((v = m.get(SheetParser.AREA)) != null && f.area.isEmpty()) f.area = v;
         if ((v = m.get(SheetParser.ADDRESS)) != null && f.address.isEmpty()) f.address = v;
         if ((v = m.get(SheetParser.PHONE)) != null && f.phone.isEmpty()) f.phone = v;
+        if ((v = m.get(SheetParser.PHONE2)) != null && f.phone2.isEmpty()) f.phone2 = v;
         if ((v = m.get(SheetParser.NOTES)) != null && f.notes.isEmpty()) f.notes = v;
     }
 

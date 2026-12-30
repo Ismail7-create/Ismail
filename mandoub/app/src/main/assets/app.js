@@ -7,10 +7,17 @@
   var STORE = 'mandoub.v1';
   /* ترقيم الإصدارات: الرقم الأخير من 0 لـ9 وبس، وبعد 9 يزيد اللي قبله ويبدأ من 0
      مثال: 1.3.0 ← 1.3.9 ← 1.4.0. الـ BUILD (versionCode) بيزيد واحد كل بناء. */
-  var VERSION = '1.3.4';
-  var BUILD = 20;
+  var VERSION = '1.3.5';
+  var BUILD = 21;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.3.5', d: '30 ديسمبر 2026', items: [
+      'حدود الأعمدة بقت بتتظبط على عرض السطر نفسه: لما تقص سطر واحد من غير عناوين، التطبيق بياخد حدود الورقة من أول حبر (البوليصة) لآخر حبر — فالبوليصة وعدد الكراتين بقوا بيتقراوا',
+      'الاسم والعنوان والملاحظات كل واحد في خنته، مش نص واحد متقسم',
+      'خانة تانية للتليفون: الرقم التاني بيتكتب لوحده',
+      'شلت خانة رقم الشحنة',
+      'التحديث بيتثبت من جوه التطبيق: «تحقق من التحديثات» بينزّل الملف ويفتح شاشة التثبيت بنفسه'
+    ]},
     { v: '1.3.4', d: '30 ديسمبر 2026', items: [
       'موزّع الخانات اتعاد بناؤه من الأول: بقى دالة لوحدها بتاخد نص القراءة وتطلع كل خانة في مكانها — ومعه اختبار على نص ورقك الحقيقي (17 فحص، كلهم ناجحين)',
       'كل خانة ليها قيمة في الورقة بقت تطلع مليانة: بوليصة الشحن، قيمة المستند، عدد الكراتين، الاسم، المنطقة، العنوان، التليفون، وملاحظات البوليصة',
@@ -283,7 +290,6 @@
       id: String(o.id || uid()),
       date: /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : todayKey(),
       waybill: String(o.waybill || '').slice(0, 40),
-      shipment: String(o.shipment || '').slice(0, 40),
       qty: String(o.qty || '').slice(0, 10),
       area: String(o.area || '').slice(0, 60),
       address: String(o.address || '').slice(0, 160),
@@ -291,6 +297,7 @@
       leader: String(o.leader || '').slice(0, 20),
       bnotes: String(o.bnotes || '').slice(0, 160),
       phone: String(o.phone || '').slice(0, 20),
+      phone2: String(o.phone2 || '').slice(0, 20),
       customer: String(o.customer || '').slice(0, 80),
       amount: Math.max(0, num(o.amount, 0)),
       pay: (o.pay === 'fawry' || o.pay === 'split') ? o.pay : 'cash',
@@ -554,8 +561,8 @@
   function openOrder(id) {
     var o = id ? S.orders.filter(function (x) { return x.id === id; })[0] : null;
     draft = o ? JSON.parse(JSON.stringify(o)) : {
-      id: null, date: dayKey, waybill: '', shipment: '', qty: '', area: '', address: '',
-      deliveredBy: '', leader: '', bnotes: '', customer: '', phone: '', amount: 0,
+      id: null, date: dayKey, waybill: '', qty: '', area: '', address: '',
+      deliveredBy: '', leader: '', bnotes: '', customer: '', phone: '', phone2: '', amount: 0,
       pay: 'cash', cash: 0, fawry: 0, delivered: true, note: '', photo: '', ts: Date.now()
     };
     if (!draft.photo) draft.photo = '';
@@ -564,8 +571,8 @@
     $('f-waybill').value = draft.waybill;
     $('f-customer').value = draft.customer;
     $('f-phone').value = draft.phone || '';
+    $('f-phone2').value = draft.phone2 || '';
     $('f-note').value = draft.note;
-    $('f-shipment').value = draft.shipment || '';
     $('f-qty').value = draft.qty || '';
     $('f-area').value = draft.area || '';
     $('f-address').value = draft.address || '';
@@ -574,7 +581,7 @@
     $('f-deliveredBy').value = draft.deliveredBy || '';
     var more = $('more-box');
     if (more) {
-      more.open = !!(draft.shipment || draft.qty || draft.area || draft.address
+      more.open = !!(draft.qty || draft.area || draft.address
         || draft.deliveredBy || draft.leader || draft.bnotes);
     }
     amt = draft.amount ? String(draft.amount) : '';
@@ -691,7 +698,6 @@
       id: draft.id || uid(),
       date: draft.date,
       waybill: $('f-waybill').value.trim(),
-      shipment: $('f-shipment').value.trim(),
       qty: $('f-qty').value.trim(),
       area: $('f-area').value.trim(),
       address: $('f-address').value.trim(),
@@ -700,6 +706,7 @@
       bnotes: $('f-bnotes').value.trim(),
       customer: $('f-customer').value.trim(),
       phone: $('f-phone').value.trim(),
+      phone2: $('f-phone2').value.trim(),
       amount: amount,
       pay: draft.pay,
       cash: cash,
@@ -838,8 +845,8 @@
     set('ocr-waybill', f.waybill);
     set('ocr-customer', f.name);
     set('ocr-phone', f.phone);
+    set('ocr-phone2', f.phone2);
     set('ocr-amount', f.amount);
-    set('ocr-shipment', f.shipment);
     set('ocr-qty', f.cartons || f.qty);
     set('ocr-area', f.area);
     set('ocr-address', f.address);
@@ -865,7 +872,6 @@
     var sum = $('ocr-sum');
     if (sum) {
       var bits = [];
-      if (f.shipment) bits.push('رقم الشحنة <b>' + esc(f.shipment) + '</b>');
       if (f.date) bits.push('التاريخ <b>' + esc(f.date) + '</b>');
       if (f.totalBills) bits.push('إجمالي البوالص <b>' + esc(f.totalBills) + '</b>');
       if (f.totalParcels) bits.push('إجمالي الطرود <b>' + esc(f.totalParcels) + '</b>');
@@ -903,7 +909,7 @@
     setIf('f-waybill', $('ocr-waybill').value.trim());
     setIf('f-customer', $('ocr-customer').value.trim());
     setIf('f-phone', $('ocr-phone').value.trim());
-    setIf('f-shipment', $('ocr-shipment').value.trim());
+    setIf('f-phone2', $('ocr-phone2').value.trim());
     setIf('f-qty', $('ocr-qty').value.trim());
     setIf('f-area', $('ocr-area').value.trim());
     setIf('f-address', $('ocr-address').value.trim());
@@ -912,7 +918,7 @@
     var am = $('ocr-amount').value.trim().replace(/,/g, '');
     if (am && Number(am) > 0) { amt = String(Number(am)); paintAmount(); }
     var more = $('more-box');
-    if (more && ($('f-shipment').value || $('f-area').value || $('f-address').value
+    if (more && ($('f-area').value || $('f-address').value
       || $('f-deliveredBy').value || $('f-bnotes').value)) {
       more.open = true;
     }
