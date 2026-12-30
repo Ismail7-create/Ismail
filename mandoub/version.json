@@ -1,11 +1,9 @@
 {
-  "version": "1.4.2",
-  "build": 28,
-  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.4.2/Mandoub-1.4.2.apk",
-  "notes": "كل عمود رقمي بيتقرا لوحده من صورة مكبّرة، وكل رقم بيتأكد من شكله قبل الحفظ.",
+  "version": "1.4.3",
+  "build": 29,
+  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.4.3/Mandoub-1.4.3.apk",
+  "notes": "قيمة المستند بتتبني من الجزء الصحيح + الفاصلة + رقمين، فبتطلع 5005.05 زي الورقة.",
   "items": [
-    "قراءة كل عمود رقمي لوحده",
-    "تحقق من شكل كل رقم",
-    "الخانة تفضل فاضية بدل رقم غلط"
+    "قيمة المستند بتتبني صح (نقطة أو فاصلة)"
   ]
 }

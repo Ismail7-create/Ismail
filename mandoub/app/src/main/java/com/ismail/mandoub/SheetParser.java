@@ -374,6 +374,28 @@ final class SheetParser {
         return v != null && v.matches("\\d{1,7}\\.\\d{2}");
     }
 
+    /**
+     * Rebuilds money from what the reader saw: the integer part, then the
+     * separator (a dot or a comma, the sheet prints either), then two digits.
+     * Returns null when the read cannot be that shape.
+     */
+    static String moneyFrom(String raw) {
+        if (raw == null) return null;
+        String t = raw.trim();
+        int at = -1;
+        for (int i = t.length() - 1; i >= 0; i--) {
+            char c = t.charAt(i);
+            if (c == '.' || c == ',') { at = i; break; }
+        }
+        if (at <= 0) return null;
+        String head = t.substring(0, at).replaceAll("[^0-9]", "");
+        String tail = t.substring(at + 1).replaceAll("[^0-9]", "");
+        if (head.isEmpty() || head.length() > 7) return null;
+        if (tail.length() < 2) return null;
+        String value = head + "." + tail.substring(0, 2);
+        return validValue(value) ? value : null;
+    }
+
     /** True when a read looks like a carton count: one or two digits. */
     static boolean validCount(String v) {
         return v != null && v.matches("\\d{1,2}");

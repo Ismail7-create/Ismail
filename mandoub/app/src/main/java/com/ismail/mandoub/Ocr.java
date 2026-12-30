@@ -1148,6 +1148,12 @@ final class Ocr {
             String text = cellText(page, left, top, right, bottom, false, whitelist, true, scale);
             String d = tidyNumber(text);
             if (d == null) continue;
+            if (kind == 2) {
+                // money: integer part, separator (dot or comma), two digits
+                String money = SheetParser.moneyFrom(text);
+                if (money != null) return money;
+                continue;
+            }
             boolean ok;
             switch (kind) {
                 case 1: ok = SheetParser.validWaybill(d); break;
@@ -1166,7 +1172,7 @@ final class Ocr {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
-            if ((c >= '0' && c <= '9') || c == '.' || c == '/') sb.append(c);
+            if ((c >= '0' && c <= '9') || c == '.' || c == ',' || c == '/') sb.append(c);
         }
         String out = sb.toString().replace("/", "").trim();
         return out.isEmpty() ? null : out;
