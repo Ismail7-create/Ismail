@@ -155,6 +155,23 @@
     ok('public privacy page opened from inside', String(window.__openedLink || '').indexOf('privacy.html') > 0, window.__openedLink);
     tap('privacy-ok');
   });
+  step(function(){ out.push('== update download shape ==');
+    document.querySelector('[data-go="settings"]').click();
+    tap('check-update');
+  });
+  step(function(){ var c = $('upd-cancel'); if (c) c.click(); });
+  step(function(){
+    ok('update button offers the new version', $('update-download').textContent.indexOf('9.9.9') > 0, $('update-download').textContent);
+    tap('update-download');
+  });
+  step(function(){
+    ok('under the bar only the percentage', $('update-hint').textContent.trim() === '42%', $('update-hint').textContent);
+    var b = $('update-download');
+    ok('button says it is downloading', b.textContent.indexOf('جاري تنزيل التحديث') >= 0, b.textContent);
+    ok('percentage inside the button', b.textContent.indexOf('42%') >= 0, b.textContent);
+    ok('two lines inside the button', b.querySelectorAll('span').length === 2, String(b.querySelectorAll('span').length));
+    ok('bar filled to 42', $('update-bar-fill').style.width === '42%', $('update-bar-fill').style.width);
+  });
   step(function(){ out.push('== navigation =='); tap('prev-day'); tap('next-day'); tap('prev-month'); tap('next-month'); tap('check-update');
     ok('still alive after nav + update check', !!window.Mandoub);
   });

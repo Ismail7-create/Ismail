@@ -887,3 +887,7 @@ button:disabled{opacity:.45;pointer-events:none;box-shadow:none}
 .intro-text{font-size:14px;line-height:1.9;color:var(--ink-soft);margin-bottom:16px}
 .intro-dots{font-size:12px;color:var(--ink-soft);margin-bottom:14px}
 .intro-box .primary-btn{width:100%;margin-bottom:8px}
+
+/* the update button while the APK downloads: two lines inside the button */
+.primary-btn .upd-btn-line{display:block;font-size:12px;font-weight:600;opacity:.92;line-height:1.5}
+.primary-btn .upd-btn-pct{display:block;font-size:15px;font-weight:800;line-height:1.3}

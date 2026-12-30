@@ -112,8 +112,15 @@ SEED = """(function(){
           raw:'بوليصة الشحن 100316112146 قيمة المستند 5005.05 الاسم شحنة رجب محمود محمد التليفون 01130522683'});
       }, 120);
     },
-    checkUpdate: function(){},
-    startUpdate: function(){},
+    checkUpdate: function(){
+      setTimeout(function(){
+        window.MandoubUpdate.onCheck({ok:true, version:'9.9.9', build:99,
+          apk:'https://example.invalid/Mandoub-9.9.9.apk', notes:'نسخة تجريبية', items:[], newer:true});
+      }, 20);
+    },
+    startUpdate: function(){
+      setTimeout(function(){ window.MandoubUpdate.onProgress('42'); }, 30);
+    },
     installUpdate: function(){},
     // export / backup / lock, as the real bridge does it
     saveFile: function(name, text){
