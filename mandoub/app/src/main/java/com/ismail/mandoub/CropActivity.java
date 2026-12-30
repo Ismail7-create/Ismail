@@ -259,11 +259,14 @@ public class CropActivity extends Activity {
             baseScale = Math.min((float) w / bmp.getWidth(), (float) h / bmp.getHeight());
             if (!placed) {
                 resetView();
-                // start with most of the picture selected: the rep then pulls
-                // the box onto his line instead of building it from nothing
-                float ix = imageRect().width() * 0.05f, iy = imageRect().height() * 0.08f;
-                box.set(imageRect().left + ix, imageRect().top + iy,
-                        imageRect().right - ix, imageRect().bottom - iy);
+                // start on one line of the sheet, not the whole page: a plain
+                // tap-then-save then reads a single customer line. «الكل» puts
+                // the box back on the whole picture.
+                RectF img = imageRect();
+                float band = img.height() * 0.16f;
+                float cy = img.top + img.height() * 0.42f;
+                float ix = img.width() * 0.03f;
+                box.set(img.left + ix, cy - band / 2f, img.right - ix, cy + band / 2f);
                 placed = true;
             }
             clampView();

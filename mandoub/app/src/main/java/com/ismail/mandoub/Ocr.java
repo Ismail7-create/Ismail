@@ -174,8 +174,12 @@ final class Ocr {
             Layout layout = Layout.build(words);
             int rows = 0;
             if (layout != null) {
-                rows = layout.fill(f);
+                rows = layout.fill(f, page);
             } else {
+                // no table found: read the whole text as one flow
+                java.util.Map<String, String> flow =
+                        SheetParser.parseFlow(join(words));
+                applyMap(flow, f);
                 pick(araWords, engWords, f);
             }
 
@@ -732,40 +736,63 @@ final class Ocr {
         }
 
         /** Fills the fields; returns how many customer lines the picture holds. */
-        int fill(Fields f) {
+        int fill(Fields f, Bitmap page) {
             if (!fitted || dataRow < 0) {
                 bandFields(f);
                 totals(f);
                 return 0;
             }
-            int rowsWithText = 0;
-            for (int r = dataRow; r < rows.size(); r++) {
-                if (r > dataRow) break;    // one order at a time: the first line
-            }
             List<Word> line = rows.get(dataRow);
+            int top = Integer.MAX_VALUE, bottom = 0;
+            for (Word w : line) {
+                top = Math.min(top, w.top);
+                bottom = Math.max(bottom, w.bottom);
+            }
+            if (top == Integer.MAX_VALUE) {
+                bandFields(f);
+                totals(f);
+                return 0;
+            }
+            int pad = Math.max(3, (bottom - top) / 3);
+            top = Math.max(0, top - pad);
+            bottom = Math.min(page.getHeight() - 1, bottom + pad);
+
+            java.util.Map<String, String> cells = new java.util.LinkedHashMap<>();
             for (int c = 0; c < ORDER.length; c++) {
                 Col col = ORDER[c];
                 if (col == Col.OTHER) continue;
-                double left = edges[c + 1], right = edges[c];
-                List<Word> cell = new ArrayList<>();
-                for (Word w : line) {
-                    if (w.cx() >= left && w.cx() <= right) cell.add(w);
-                }
-                if (cell.isEmpty()) continue;
-                Collections.sort(cell, new Comparator<Word>() {
-                    @Override
-                    public int compare(Word a, Word b) {
-                        return Float.compare(b.cx(), a.cx());   // right to left
+                int right = (int) Math.round(edges[c]);
+                int left = (int) Math.round(edges[c + 1]);
+                if (right - left < 8) continue;
+                boolean numeric = col == Col.WAYBILL || col == Col.VALUE
+                        || col == Col.COUNT || col == Col.PHONE;
+                String text = cellText(page, left, top, right, bottom,
+                        !numeric, numeric ? (col == Col.VALUE ? DIGITS_DOT : DIGITS) : null);
+                // the words of the same column, in case the cell came back empty
+                if (text.trim().isEmpty()) {
+                    List<Word> in = new ArrayList<>();
+                    for (Word w : line) {
+                        if (w.cx() >= left && w.cx() <= right) in.add(w);
                     }
-                });
-                StringBuilder sb = new StringBuilder();
-                for (Word w : cell) {
-                    if (sb.length() > 0) sb.append(' ');
-                    sb.append(strip(w.text));
+                    Collections.sort(in, new Comparator<Word>() {
+                        @Override
+                        public int compare(Word a, Word b) {
+                            return Float.compare(b.cx(), a.cx());
+                        }
+                    });
+                    StringBuilder sb = new StringBuilder();
+                    for (Word w : in) {
+                        if (sb.length() > 0) sb.append(' ');
+                        sb.append(strip(w.text));
+                    }
+                    text = sb.toString();
                 }
-                apply(col, sb.toString(), meanConf(cell), f);
+                if (!text.trim().isEmpty()) cells.put(col.title, text);
             }
+            applyMap(SheetParser.parseCells(cells), f);
+
             // how many lines carry content, so the rep knows what he is looking at
+            int rowsWithText = 0;
             for (int r = dataRow; r < rows.size(); r++) {
                 int withText = 0;
                 for (Word w : rows.get(r)) {
@@ -938,6 +965,20 @@ final class Ocr {
             }
             if (!dup) into.add(e);
         }
+    }
+
+    /** Copies the parser's answer into the fields. */
+    private static void applyMap(java.util.Map<String, String> m, Fields f) {
+        if (m == null) return;
+        String v;
+        if ((v = m.get(SheetParser.WAYBILL)) != null && f.waybill.isEmpty()) f.waybill = v;
+        if ((v = m.get(SheetParser.VALUE)) != null && f.amount.isEmpty()) f.amount = v;
+        if ((v = m.get(SheetParser.COUNT)) != null && f.cartons.isEmpty()) f.cartons = v;
+        if ((v = m.get(SheetParser.NAME)) != null && f.name.isEmpty()) f.name = v;
+        if ((v = m.get(SheetParser.AREA)) != null && f.area.isEmpty()) f.area = v;
+        if ((v = m.get(SheetParser.ADDRESS)) != null && f.address.isEmpty()) f.address = v;
+        if ((v = m.get(SheetParser.PHONE)) != null && f.phone.isEmpty()) f.phone = v;
+        if ((v = m.get(SheetParser.NOTES)) != null && f.notes.isEmpty()) f.notes = v;
     }
 
     /** Whether a word could plausibly belong to this column at all. */
