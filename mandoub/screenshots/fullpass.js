@@ -1,0 +1,118 @@
+(function(){
+  var out=[], errs=[], pass=0, fail=0;
+  window.addEventListener('error', function(e){ errs.push(String(e.message)); });
+  window.addEventListener('unhandledrejection', function(e){ errs.push('rej:'+String(e.reason)); });
+  function $(id){ return document.getElementById(id); }
+  function ok(name, cond, detail){ if(cond){pass++; out.push('  PASS '+name+(detail?' = '+detail:''));} else {fail++; out.push('  FAIL '+name+(detail?' = '+detail:''));} }
+  function tap(id){ var el=$(id); if(!el){ out.push('  MISSING #'+id); fail++; return false; } el.click(); return true; }
+  function setVal(id,v){ var el=$(id); if(!el){ out.push('  MISSING #'+id); fail++; return false; } el.value=v; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); return true; }
+  function press(sel,keys){ keys.forEach(function(k){ var b=document.querySelector(sel+' [data-k="'+k+'"]'); if(b) b.click(); else { out.push('  MISSING key '+k); fail++; } }); }
+  function vis(id){ return $(id) && $(id).hidden === false; }
+  var steps=[];
+  function step(fn){ steps.push(fn); }
+  function run(i){
+    if(i>=steps.length){ finish(); return; }
+    try { steps[i](); } catch(e){ fail++; out.push('  EXCEPTION in step '+i+': '+e.message); }
+    setTimeout(function(){ run(i+1); }, 160);
+  }
+  function finish(){
+    out.push('errors: '+JSON.stringify(errs));
+    out.push('PASS '+pass+'  FAIL '+fail);
+    var pre=document.createElement('pre'); pre.id='t-out'; pre.textContent=out.join('\n');
+    document.body.appendChild(pre);
+  }
+
+  step(function(){ out.push('== splash =='); tap('splash'); ok('splash hides on tap', $('splash').classList.contains('hide')); });
+  step(function(){ out.push('== tabs ==');
+    ['home','month','expenses','settings'].forEach(function(t){
+      document.querySelector('[data-go="'+t+'"]').click();
+      ok('tab '+t, $('view-'+t).classList.contains('is-active'));
+    });
+    document.querySelector('[data-go="home"]').click();
+  });
+  var o0, e0, st;
+  step(function(){ out.push('== add order (the «أوردر» button) =='); st=window.Mandoub.state(); o0=st.orders.length; e0=st.expenses.length;
+    tap('tab-add'); ok('sheet opens', vis('order-sheet'));
+    setVal('f-waybill','900111'); setVal('f-customer','عميل تجريبي');
+    setVal('f-phone','01000000001'); setVal('f-phone2','01000000002');
+    setVal('f-qty','2'); setVal('f-area','مدينة نصر');
+    setVal('f-address','شارع عباس العقاد برج 12 الدور 3');
+    setVal('f-deliveredBy','حسين حسن');
+    press('#keypad',['1','0','0','0']);
+    tap('order-save');
+  });
+  step(function(){ st=window.Mandoub.state(); ok('order saved', st.orders.length===o0+1);
+    var o=st.orders[st.orders.length-1];
+    ok('fields saved', o.waybill==='900111'&&o.customer==='عميل تجريبي'&&o.phone==='01000000001'&&o.phone2==='01000000002'&&o.qty==='2'&&Number(o.amount)===1000, o.waybill+'|'+o.customer+'|'+o.phone+'|'+o.phone2+'|'+o.qty+'|'+o.amount);
+    ok('sheet closed', $('order-sheet').hidden===true);
+    var collected=Number(String($('h-collected').textContent).replace(/,/g,''));
+    ok('commission = collected*rate/1000', Number(String($('h-comm').textContent).replace(/,/g,''))===Math.round(collected*st.rate/10)/100, $('h-comm').textContent+' on '+collected);
+  });
+  step(function(){ out.push('== edit =='); document.querySelector('#order-list [data-order]').click();
+    ok('edit opens', vis('order-sheet')); ok('edit title', $('order-title').textContent.indexOf('تعديل')>=0, $('order-title').textContent);
+    setVal('f-customer','عميل تجريبي معدل'); tap('order-save');
+  });
+  step(function(){ var s2=window.Mandoub.state(); ok('edit did not duplicate', s2.orders.length===o0+1);
+    var e=s2.orders.filter(function(x){return x.waybill==='900111';})[0];
+    ok('edit saved', e && e.customer==='عميل تجريبي معدل', e&&e.customer);
+    document.querySelector('#order-list [data-order]').click(); tap('order-delete'); ok('confirm opens', vis('confirm-sheet'));
+    tap('confirm-yes');
+  });
+  step(function(){ ok('order deleted', window.Mandoub.state().orders.length===o0, String(window.Mandoub.state().orders.length)); });
+  step(function(){ out.push('== expense =='); document.querySelector('[data-go="expenses"]').click(); tap('add-expense');
+    ok('expense sheet', vis('expense-sheet')); press('#x-keypad',['5','0']); tap('exp-save');
+  });
+  step(function(){ ok('expense saved', window.Mandoub.state().expenses.length===e0+1); });
+  step(function(){ out.push('== rate + commission =='); document.querySelector('[data-go="settings"]').click();
+    setVal('rate-input','10'); tap('save-rate');
+  });
+  step(function(){ ok('rate saved', window.Mandoub.state().rate===10, String(window.Mandoub.state().rate));
+    document.querySelector('[data-go="home"]').click();
+    var c=Number(String($('h-collected').textContent).replace(/,/g,''));
+    ok('commission follows new rate', Number(String($('h-comm').textContent).replace(/,/g,''))===Math.round(c*10/10)/100, $('h-comm').textContent);
+    document.querySelector('[data-go="settings"]').click(); setVal('rate-input','4'); tap('save-rate');
+  });
+  step(function(){ out.push('== sheets =='); tap('whatsnew-open'); ok('whatsnew', vis('wn-sheet')); tap('wn-ok');
+    tap('privacy-open'); ok('privacy', vis('privacy-sheet')); tap('privacy-ok');
+    tap('license-open'); ok('license', vis('license-sheet')); tap('license-ok');
+    tap('restore-open'); ok('restore', vis('restore-sheet')); tap('make-backup');
+    ok('backup code made', ($('backup-box').value||'').indexOf('MNDB1.')===0, ($('backup-box').value||'').slice(0,12));
+    tap('restore-close');
+  });
+  step(function(){ out.push('== reading screen -> form =='); document.querySelector('[data-go="home"]').click(); tap('tab-add');
+    setVal('ocr-waybill','100316112146'); setVal('ocr-amount','5005.05'); setVal('ocr-qty','1');
+    setVal('ocr-customer','غاده رجب محمود محمد'); setVal('ocr-area','المقطم');
+    setVal('ocr-address','المقطم الهضبه الوسطى الحي الثاني'); setVal('ocr-notes','ممكن يجي لي يوم الاربعاء');
+    setVal('ocr-phone','01130522683'); setVal('ocr-phone2','01000000009');
+    ok('no رقم الشحنة on reading screen', !$('ocr-shipment'));
+    ok('no رقم الشحنة in form', !$('f-shipment'));
+    tap('ocr-use');
+  });
+  step(function(){ ok('form got waybill', $('f-waybill').value==='100316112146', $('f-waybill').value);
+    ok('form got phone2', $('f-phone2').value==='01000000009', $('f-phone2').value);
+    ok('form got address', $('f-address').value.indexOf('المقطم')===0, $('f-address').value);
+    ok('form got notes', $('f-bnotes').value==='ممكن يجي لي يوم الاربعاء', $('f-bnotes').value);
+    tap('order-close');
+  });
+  step(function(){ out.push('== photo -> OCR -> sheet (the real path) ==');
+    document.querySelector('[data-go="home"]').click(); tap('tab-add');
+    setVal('f-waybill',''); setVal('f-customer','');
+    window.Mandoub.photo('demo.jpg'); tap('photo-read');
+  });
+  step(function(){ ok('reading sheet opened', vis('ocr-sheet'));
+    ok('ocr phone2', $('ocr-phone2').value==='01130522683', $('ocr-phone2').value);
+    ok('ocr waybill', $('ocr-waybill').value==='100316112146', $('ocr-waybill').value);
+    ok('ocr customer', $('ocr-customer').value==='غاده رجب محمود محمد', $('ocr-customer').value);
+    ok('ocr address', ($('ocr-address').value||'').indexOf('المقطم')===0, $('ocr-address').value);
+    ok('ocr notes', ($('ocr-notes').value||'').indexOf('ممكن')===0, $('ocr-notes').value);
+    tap('ocr-use');
+  });
+  step(function(){ ok('form filled from photo: waybill', $('f-waybill').value==='100316112146', $('f-waybill').value);
+    ok('form filled from photo: phone2', $('f-phone2').value==='01130522683', $('f-phone2').value);
+    tap('order-close');
+  });
+  step(function(){ out.push('== navigation =='); tap('prev-day'); tap('next-day'); tap('prev-month'); tap('next-month'); tap('check-update');
+    ok('still alive after nav + update check', !!window.Mandoub);
+  });
+  setTimeout(function(){ run(0); }, 1300);
+})();
