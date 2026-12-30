@@ -195,14 +195,24 @@ final class Ocr {
                     f.cartons = settle(layout, Col.COUNT, SheetParser.COUNT, f.cartons, f, "cartons");
                     String phoneCell = layout.cells.get(Col.PHONE.title);
                     String[] phones = splitPhones(phoneCell);
+                    // The address often repeats the customer's numbers, so a
+                    // number taken from the row's text is not a phone. When the
+                    // phone column has one, that is the answer; when it has
+                    // none, the field stays empty and is marked instead of
+                    // being filled with a number from the address.
                     if (!phones[0].isEmpty()) {
                         f.phone = phones[0];
                         if (layout.loose.contains(Col.PHONE.title)) f.unsure.add("phone");
-                    } else if (!f.phone.isEmpty()) {
+                    } else {
+                        f.phone = "";
                         f.unsure.add("phone");
                     }
-                    if (!phones[1].isEmpty()) f.phone2 = phones[1];
-                    else if (!f.phone2.isEmpty()) f.unsure.add("phone2");
+                    if (!phones[1].isEmpty()) {
+                        f.phone2 = phones[1];
+                    } else {
+                        f.phone2 = "";
+                        f.unsure.add("phone2");
+                    }
                 }
             } else {
                 pick(araWords, engWords, f);
@@ -325,9 +335,54 @@ final class Ocr {
             p2.setColorFilter(new ColorMatrixColorFilter(stretch));
             c2.drawBitmap(gray, 0, 0, p2);
             gray.recycle();
-            return out;
+            return cropToPaper(out);
         }
-        return gray;
+        return cropToPaper(gray);
+    }
+
+    /**
+     * Keeps only the sheet. A phone photo has a dark desk, a hand or the edge
+     * of the page in the frame; that darkness reads as ink, so a column edge
+     * fitted to the picture's own ink lands outside the table and cuts the
+     * last digits of the waybill. Everything off the paper is turned white
+     * before the ink is measured.
+     */
+    private static Bitmap cropToPaper(Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        long[] colSum = new long[w];
+        long[] rowSum = new long[h];
+        for (int y = 0; y < h; y++) {
+            int off = y * w;
+            long row = 0;
+            for (int x = 0; x < w; x++) {
+                int g = (px[off + x] >> 16) & 0xFF;
+                colSum[x] += g;
+                row += g;
+            }
+            rowSum[y] = row;
+        }
+        int x0 = -1, x1 = -1, y0 = -1, y1 = -1;
+        for (int x = 0; x < w; x++) {
+            if (colSum[x] / h > 135) { if (x0 < 0) x0 = x; x1 = x; }
+        }
+        for (int y = 0; y < h; y++) {
+            if (rowSum[y] / w > 135) { if (y0 < 0) y0 = y; y1 = y; }
+        }
+        if (x0 < 0 || y0 < 0) return b;                       // no paper found: leave it
+        if (x1 - x0 < w / 3 || y1 - y0 < h / 3) return b;     // too small to be the sheet
+        if (x0 <= 1 && y0 <= 1 && x1 >= w - 2 && y1 >= h - 2) return b;
+        Bitmap out = b.copy(Bitmap.Config.ARGB_8888, true);
+        for (int y = 0; y < h; y++) {
+            if (y >= y0 && y <= y1) continue;
+            for (int x = 0; x < w; x++) out.setPixel(x, y, 0xFFFFFFFF);
+        }
+        for (int y = y0; y <= y1; y++) {
+            for (int x = 0; x < x0; x++) out.setPixel(x, y, 0xFFFFFFFF);
+            for (int x = x1 + 1; x < w; x++) out.setPixel(x, y, 0xFFFFFFFF);
+        }
+        return out;
     }
 
     /* ==================== the printed grid ==================== */
@@ -953,6 +1008,13 @@ final class Ocr {
             boolean multi = bottomInk - top > lineHeight * 1.6;
             this.band = band;
 
+            // The three number columns are pinned to the numbers themselves:
+            // the rightmost block of ink in the row is بوليصة الشحن, the next
+            // is قيمة المستند, the next is عدد الكراطين. A width taken from
+            // the printed form can be a few pixels out, and a few pixels is a
+            // whole digit at this size.
+            refineNumbers(page, top, bottom);
+
             java.util.Map<String, String> cells = new java.util.LinkedHashMap<>();
             this.cells = cells;
             for (int c = 0; c < ORDER.length; c++) {
@@ -980,6 +1042,17 @@ final class Ocr {
                             : col == Col.COUNT ? 3 : 4;
                     text = readNumber(page, left, top, right, bottom,
                             col == Col.VALUE ? DIGITS_DOT : DIGITS, kind);
+                    if (col == Col.WAYBILL && !SheetParser.validWaybill(text)) {
+                        // the cell edge may have taken the last digit with it:
+                        // read again with the neighbouring pixels included
+                        int widen = Math.max(6, (right - left) / 8);
+                        String again = readNumber(page,
+                                Math.max(0, left - widen), top,
+                                Math.min(page.getWidth() - 1, right + widen), bottom,
+                                DIGITS, kind);
+                        if (SheetParser.validWaybill(again)) text = again;
+                        else if (again != null && digitsOnly(again).length() == 12) text = again;
+                    }
                     if (text == null) {
                         String best = cellText(page, left, top, right, bottom, false,
                                 col == Col.VALUE ? DIGITS_DOT : DIGITS, true, 4);
@@ -1135,7 +1208,56 @@ final class Ocr {
                 }
             }
         }
+        /** Pins the three number columns to the numbers' own ink. */
+        private void refineNumbers(Bitmap page, int top, int bottom) {
+            int w = page.getWidth();
+            int h = Math.max(1, bottom - top);
+            int[] px = new int[w * h];
+            try {
+                page.getPixels(px, 0, w, top, 0, w, h);
+            } catch (Throwable t) {
+                return;
+            }
+            int[] cnt = new int[w];
+            for (int y = 0; y < h; y++) {
+                int base = y * w;
+                for (int x = 0; x < w; x++) {
+                    if (((px[base + x] >> 16) & 0xFF) < 150) cnt[x]++;
+                }
+            }
+            for (int x = 0; x < w; x++) {
+                if (cnt[x] > 0.85 * h) cnt[x] = 0;      // a printed rule, not a number
+            }
+            int[] starts = new int[128];
+            int[] ends = new int[128];
+            int n = 0, s = -1;
+            for (int x = 0; x < w; x++) {
+                boolean on = cnt[x] > 0;
+                if (on && s < 0) s = x;
+                else if (!on && s >= 0) {
+                    if (x - s >= 6 && n < 128) { starts[n] = s; ends[n] = x; n++; }
+                    s = -1;
+                }
+            }
+            if (s >= 0 && n < 128) { starts[n] = s; ends[n] = w; n++; }
+            // two pieces of one number are one block
+            int m = 0;
+            for (int i = 0; i < n; i++) {
+                if (m > 0 && starts[i] - ends[m - 1] <= 8) ends[m - 1] = ends[i];
+                else { starts[m] = starts[i]; ends[m] = ends[i]; m++; }
+            }
+            if (m < 3) return;
+            double wayL = starts[m - 1], wayR = ends[m - 1];
+            double valL = starts[m - 2], valR = ends[m - 2];
+            double cntL = starts[m - 3], cntR = ends[m - 3];
+            if (wayR - wayL < 40 || valR - valL < 20 || cntR - cntL < 6) return;
+            edges[0] = Math.min(page.getWidth() - 1, wayR + 4);
+            edges[1] = (wayL + valR) / 2.0;
+            edges[2] = (valL + cntR) / 2.0;
+            edges[3] = cntL - 4;
+        }
     }
+
 
     private static List<List<Word>> groupLines(List<Word> words) {
         List<Word> sorted = new ArrayList<>(words);

@@ -1,9 +1,12 @@
 {
-  "version": "1.4.8",
-  "build": 34,
-  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.4.8/Mandoub-1.4.8.apk",
-  "notes": "كلمة «كاش» بقت «نقدي» في كل التطبيق.",
+  "version": "1.4.9",
+  "build": 35,
+  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.4.9/Mandoub-1.4.9.apk",
+  "notes": "القارئ بيقص الورقة الأول، وأعمدة الأرقام متثبتة على الأرقام نفسها، والتليفون من خانته بس.",
   "items": [
-    "«نقدي» بدل «كاش»"
+    "قص الورقة قبل القراءة",
+    "أعمدة الأرقام على الأرقام نفسها",
+    "البوليصة ١٢ رقم أو تتقرا تاني",
+    "التليفون من خانته بس"
   ]
 }

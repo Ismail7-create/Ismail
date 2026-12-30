@@ -270,6 +270,10 @@
       document.querySelector('#order-list .badge.cash').textContent);
     ok('the csv column reads نقدي', window.Mandoub.csv().split('\r\n')[0].indexOf('نقدي') > 0);
   });
+  step(function(){ out.push('== the phone comes from the phone column only ==');
+    var st = window.Mandoub.state();
+    ok('no order carries a phone from the address', st.orders.every(function(o){ return !o.phone || /^01\d{9}$/.test(o.phone); }));
+  });
   step(function(){ out.push('== navigation =='); tap('prev-day'); tap('next-day'); tap('prev-month'); tap('next-month'); tap('check-update');
     ok('still alive after nav + update check', !!window.Mandoub);
   });
