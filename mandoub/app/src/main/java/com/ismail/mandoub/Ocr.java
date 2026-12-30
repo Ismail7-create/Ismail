@@ -172,6 +172,13 @@ final class Ocr {
             Layout layout = Layout.build(page, grid, araWords);
             int rows = 0;
             if (layout != null) {
+                if (!layout.usedGrid) {
+                    // the words path works on the Arabic pass alone, and the
+                    // Arabic model drops digits: add the numbers the English
+                    // model read in the same places
+                    List<Word> engWords = pass(page, false, PSM_SINGLE_BLOCK);
+                    addNumbers(layout.words, engWords);
+                }
                 rows = layout.fill(f, page);
             } else {
                 // no table in this picture: read the whole thing as text
@@ -586,6 +593,7 @@ final class Ocr {
         final List<Integer> x1 = new ArrayList<>();   // left edge of the cell
         final int[] ys;
         final List<Word> words;
+        boolean usedGrid;
         int headerBand = -1;
         int dataBand = -1;
 
@@ -615,6 +623,7 @@ final class Ocr {
         /* ---- the good path: printed rules ---- */
         private static Layout fromGrid(Bitmap page, Grid grid, List<Word> words) {
             Layout l = new Layout(grid.ys, words);
+            l.usedGrid = true;
             // columns, right to left
             for (int i = grid.xs.length - 1; i > 0; i--) {
                 l.x0.add(grid.xs[i]);
@@ -892,6 +901,26 @@ final class Ocr {
             target.add(w);
         }
         return lines;
+    }
+
+    /**
+     * Adds the numeric words the English pass found, where the Arabic pass has
+     * no word of its own: the Arabic model reads names well and digits badly.
+     */
+    private static void addNumbers(List<Word> into, List<Word> engWords) {
+        for (Word e : engWords) {
+            String t = normDigits(strip(e.text));
+            if (t.isEmpty() || !DIGIT.matcher(t).find()) continue;
+            boolean dup = false;
+            for (Word a : into) {
+                if (Math.abs(a.cx() - e.cx()) < Math.max(12f, a.h * 0.9f)
+                        && Math.abs(a.cy() - e.cy()) < Math.max(10f, a.h * 0.6f)) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) into.add(e);
+        }
     }
 
     /** Whether a word could plausibly belong to this column at all. */
