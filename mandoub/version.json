@@ -1,9 +1,11 @@
 {
-  "version": "1.4.3",
-  "build": 29,
-  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.4.3/Mandoub-1.4.3.apk",
-  "notes": "قيمة المستند بتتبني من الجزء الصحيح + الفاصلة + رقمين، فبتطلع 5005.05 زي الورقة.",
+  "version": "1.4.4",
+  "build": 30,
+  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.4.4/Mandoub-1.4.4.apk",
+  "notes": "مفيش خانة رقم بتفضل فاضية — بتحط أحسن قراءة وتعلّمها لو مش متأكد. و«اسم اللي سلّم» فيه اختيارين: المندوب أو السواق.",
   "items": [
-    "قيمة المستند بتتبني صح (نقطة أو فاصلة)"
+    "الخانات بتتملا دايمًا",
+    "تعليم القيم المشكوك فيها",
+    "اختيارين لاسم اللي سلّم"
   ]
 }

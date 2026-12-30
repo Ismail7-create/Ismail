@@ -7,10 +7,14 @@
   var STORE = 'mandoub.v1';
   /* ترقيم الإصدارات: الرقم الأخير من 0 لـ9 وبس، وبعد 9 يزيد اللي قبله ويبدأ من 0
      مثال: 1.3.0 ← 1.3.9 ← 1.4.0. الـ BUILD (versionCode) بيزيد واحد كل بناء. */
-  var VERSION = '1.4.3';
-  var BUILD = 29;
+  var VERSION = '1.4.4';
+  var BUILD = 30;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.4.4', d: '30 ديسمبر 2026', items: [
+      'مفيش خانة رقم بتفضل فاضية: لو القراءة مش متأكد منها بتتحط أحسن قراءة وبتتعلّم بلون تحتها عشان تراجعها، مش تفضل فاضية',
+      '«اسم اللي سلّم»: تدوس الخانة يطلعلك اختيارين — المندوب والسواق — ولو عايز تكتب بنفسك براحتك'
+    ]},
     { v: '1.4.3', d: '30 ديسمبر 2026', items: [
       'قيمة المستند بتتبني صح: الجزء الصحيح + الفاصلة (نقطة أو فاصلة) + رقمين، فـ5005.05 بتطلع 5005.05'
     ]},
@@ -789,6 +793,23 @@
 
   /* ---------------- order sheet ---------------- */
   var draft = null;
+  var lastRep = '', lastDriver = '';   // the two names printed on the sheet
+
+  function paintDeliverPicks() {
+    var r = $('deliver-rep'), d = $('deliver-driver');
+    if (r) r.textContent = 'المندوب' + (lastRep ? ': ' + lastRep : '');
+    if (d) d.textContent = 'السواق' + (lastDriver ? ': ' + lastDriver : '');
+  }
+  function showDeliverPicks(on) {
+    var box = $('deliver-picks');
+    if (box) box.hidden = !on;
+  }
+  function pickDeliveredBy(which) {
+    var v = which === 'rep' ? lastRep : lastDriver;
+    if (!v) v = which === 'rep' ? 'المندوب' : 'السواق';
+    $('f-deliveredBy').value = v;
+    showDeliverPicks(false);
+  }
 
   function openOrder(id) {
     var o = id ? S.orders.filter(function (x) { return x.id === id; })[0] : null;
@@ -1082,6 +1103,17 @@
     set('ocr-area', f.area);
     set('ocr-address', f.address);
     set('ocr-deliveredBy', draft && draft.deliveredBy ? draft.deliveredBy : '');
+    lastRep = f.rep || '';
+    lastDriver = f.driver || '';
+    paintDeliverPicks();
+    // a number the reader was not sure about is filled, but marked
+    var unsureMap = { waybill: 'ocr-waybill', amount: 'ocr-amount', cartons: 'ocr-qty',
+      phone: 'ocr-phone', phone2: 'ocr-phone2' };
+    var unsure = (f && f.unsure) || [];
+    Object.keys(unsureMap).forEach(function (k) {
+      var el = $(unsureMap[k]);
+      if (el) el.classList.toggle('unsure', unsure.indexOf(k) >= 0);
+    });
     // quick picks for «اسم اللي سلّم»: the names printed on the sheet
     var who = $('ocr-who');
     if (who) {
@@ -1554,6 +1586,10 @@
 
   /* ---------------- wiring ---------------- */
   function wire() {
+    ['ocr-waybill', 'ocr-amount', 'ocr-qty', 'ocr-phone', 'ocr-phone2'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener('input', function () { el.classList.remove('unsure'); });
+    });
     // tabs
     Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function (b) {
       b.addEventListener('click', function () { go(b.getAttribute('data-go')); });
@@ -1599,6 +1635,11 @@
     // order sheet
     on('order-close', 'click', closeOrderSheet);
     on('order-save', 'click', saveOrder);
+    on('f-deliveredBy', 'focus', function () { paintDeliverPicks(); showDeliverPicks(true); });
+    on('f-deliveredBy', 'click', function () { paintDeliverPicks(); showDeliverPicks(true); });
+    on('f-deliveredBy', 'touchstart', function () { paintDeliverPicks(); showDeliverPicks(true); });
+    on('deliver-rep', 'click', function () { pickDeliveredBy('rep'); });
+    on('deliver-driver', 'click', function () { pickDeliveredBy('driver'); });
     on('order-delete', 'click', deleteOrder);
     on('keypad', 'click', function (e) {
       var b = e.target.closest('[data-k]'); if (b) keypadPress(b.getAttribute('data-k'));

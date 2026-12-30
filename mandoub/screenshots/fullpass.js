@@ -172,6 +172,34 @@
     ok('button is plain text', b.querySelectorAll('span').length === 0, String(b.querySelectorAll('span').length));
     ok('bar filled to 42', $('update-bar-fill').style.width === '42%', $('update-bar-fill').style.width);
   });
+  step(function(){ out.push('== the two quick picks for «اسم اللي سلّم» ==');
+    document.querySelector('[data-go="home"]').click(); tap('tab-add');
+    ok('picks hidden until the field is tapped', $('deliver-picks').hidden === true);
+    tap('f-deliveredBy');
+  });
+  step(function(){
+    ok('two choices appear', $('deliver-picks').hidden === false);
+    ok('one is المندوب', $('deliver-rep').textContent.indexOf('المندوب') === 0, $('deliver-rep').textContent);
+    ok('one is السواق', $('deliver-driver').textContent.indexOf('السواق') === 0, $('deliver-driver').textContent);
+    tap('deliver-rep');
+  });
+  step(function(){
+    ok('picking fills the field', $('f-deliveredBy').value.length > 0, $('f-deliveredBy').value);
+    ok('picks close after picking', $('deliver-picks').hidden === true);
+    setVal('f-deliveredBy', 'اسم مكتوب');
+    ok('typing still works', $('f-deliveredBy').value === 'اسم مكتوب', $('f-deliveredBy').value);
+    tap('order-close');
+  });
+  step(function(){ out.push('== an unsure number is marked, not blanked ==');
+    tap('tab-add');
+    window.Mandoub.photo('demo.jpg'); tap('photo-read');
+  });
+  step(function(){
+    ok('the unsure value is still filled', $('ocr-amount').value === '5005.05', $('ocr-amount').value);
+    ok('and it is marked', $('ocr-amount').classList.contains('unsure'));
+    ok('a sure value is not marked', !$('ocr-waybill').classList.contains('unsure'));
+    tap('ocr-close'); tap('order-close');
+  });
   step(function(){ out.push('== navigation =='); tap('prev-day'); tap('next-day'); tap('prev-month'); tap('next-month'); tap('check-update');
     ok('still alive after nav + update check', !!window.Mandoub);
   });

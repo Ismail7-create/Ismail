@@ -186,16 +186,21 @@ final class Ocr {
                 // the carton count read from its own column beats the flow's
                 // single-digit guess
                 if (layout.cells != null) {
-                    // numbers belong to their own column: a validated read of
-                    // that slice wins, and when there is none the field stays
-                    // empty instead of keeping a guess from the row text
-                    f.waybill = numberFromCell(layout, Col.WAYBILL, SheetParser.WAYBILL, f.waybill);
-                    f.amount = numberFromCell(layout, Col.VALUE, SheetParser.VALUE, f.amount);
-                    f.cartons = numberFromCell(layout, Col.COUNT, SheetParser.COUNT, f.cartons);
+                    // the column's own read first; if it has nothing, keep what
+                    // the row text gave, and mark the field as a guess
+                    f.waybill = settle(layout, Col.WAYBILL, SheetParser.WAYBILL, f.waybill, f, "waybill");
+                    f.amount = settle(layout, Col.VALUE, SheetParser.VALUE, f.amount, f, "amount");
+                    f.cartons = settle(layout, Col.COUNT, SheetParser.COUNT, f.cartons, f, "cartons");
                     String phoneCell = layout.cells.get(Col.PHONE.title);
                     String[] phones = splitPhones(phoneCell);
-                    f.phone = phones[0];
-                    f.phone2 = phones[1];
+                    if (!phones[0].isEmpty()) {
+                        f.phone = phones[0];
+                        if (layout.loose.contains(Col.PHONE.title)) f.unsure.add("phone");
+                    } else if (!f.phone.isEmpty()) {
+                        f.unsure.add("phone");
+                    }
+                    if (!phones[1].isEmpty()) f.phone2 = phones[1];
+                    else if (!f.phone2.isEmpty()) f.unsure.add("phone2");
                 }
             } else {
                 pick(araWords, engWords, f);
@@ -212,6 +217,9 @@ final class Ocr {
             fields.put("phone", f.phone);
             fields.put("phone2", f.phone2);
             fields.put("notes", f.notes);
+            org.json.JSONArray unsure = new org.json.JSONArray();
+            for (String k : f.unsure) unsure.put(k);
+            fields.put("unsure", unsure);
             fields.put("rep", f.rep);
             fields.put("driver", f.driver);
             fields.put("date", f.date);
@@ -580,6 +588,7 @@ final class Ocr {
         String waybill = "", shipment = "", amount = "", cartons = "", name = "";
         String area = "", address = "", phone = "", phone2 = "", notes = "", date = "";
         String rep = "", driver = "", totalNet = "", totalBills = "", totalParcels = "";
+        final java.util.Set<String> unsure = new java.util.HashSet<>();
         float cWaybill = -1, cShipment = -1, cAmount = -1, cCartons = -1, cName = -1;
         float cArea = -1, cAddress = -1, cPhone = -1, cNotes = -1, cRep = -1, cDriver = -1;
 
@@ -673,6 +682,7 @@ final class Ocr {
         int dataRow = -1;
         boolean fitted;
         java.util.Map<String, String> cells;   // the last column read
+        final java.util.Set<String> loose = new java.util.HashSet<>();  // read without passing its shape
 
         Layout(List<Word> words, List<List<Word>> rows) {
             this.words = words;
@@ -908,13 +918,20 @@ final class Ocr {
                 String text;
                 if (numeric) {
                     // each narrow number column is read on its own, enlarged,
-                    // with a digits-only alphabet, and checked against the
-                    // shape of the field before it is believed
+                    // with a digits-only alphabet. A read that passes its
+                    // shape is believed; one that does not is still used, so
+                    // the rep corrects a digit instead of typing the field.
                     int kind = col == Col.WAYBILL ? 1 : col == Col.VALUE ? 2
                             : col == Col.COUNT ? 3 : 4;
                     text = readNumber(page, left, top, right, bottom,
                             col == Col.VALUE ? DIGITS_DOT : DIGITS, kind);
-                    if (text == null) continue;      // empty beats wrong
+                    if (text == null) {
+                        String best = cellText(page, left, top, right, bottom, false,
+                                col == Col.VALUE ? DIGITS_DOT : DIGITS, true, 4);
+                        text = tidyNumber(best);
+                        if (text == null) continue;   // nothing at all in this column
+                        loose.add(col.title);
+                    }
                 } else {
                     text = cellText(page, left, top, right, bottom,
                             true, null, multi);
@@ -1176,6 +1193,26 @@ final class Ocr {
         }
         String out = sb.toString().replace("/", "").trim();
         return out.isEmpty() ? null : out;
+    }
+
+    /**
+     * A number for one field: the column's own read when it has one, else the
+     * reading from the row text, else whatever the column did manage to see.
+     * The field is marked unsure when the value is not a clean read.
+     */
+    private static String settle(Layout layout, Col col, String key, String fallback,
+                                 Fields f, String field) {
+        String raw = layout.cells.get(col.title);
+        String clean = raw == null || raw.trim().isEmpty() ? null : SheetParser.clean(key, raw);
+        if (clean != null && !clean.isEmpty()) {
+            if (layout.loose.contains(col.title)) f.unsure.add(field);
+            return clean;
+        }
+        if (fallback != null && !fallback.isEmpty()) {
+            f.unsure.add(field);
+            return fallback;
+        }
+        return "";
     }
 
     /** The column's own read when it has one, otherwise empty. */
