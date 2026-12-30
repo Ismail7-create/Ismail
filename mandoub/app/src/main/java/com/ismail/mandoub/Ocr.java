@@ -516,10 +516,19 @@ final class Ocr {
         return cellText(page, x0, y0, x1, y1, arabic, whitelist, multiLine, 1);
     }
 
+    /** The engine's own confidence for the last cell read. */
+    private static int LAST_CONF = -1;
+
     /** One cell, enlarged by «scale» before the engine sees it. */
     private static String cellText(Bitmap page, int x0, int y0, int x1, int y1,
                                    boolean arabic, String whitelist, boolean multiLine,
                                    int scale) {
+        return cellText(page, x0, y0, x1, y1, arabic, whitelist, multiLine, scale, false);
+    }
+
+    private static String cellText(Bitmap page, int x0, int y0, int x1, int y1,
+                                   boolean arabic, String whitelist, boolean multiLine,
+                                   int scale, boolean otsu) {
         int w = page.getWidth(), h = page.getHeight();
         // keep away from the printed rules, they read as 1, 6 or 0
         int insetX = Math.max(2, (x1 - x0) / 40);
@@ -538,6 +547,7 @@ final class Ocr {
                 cell.recycle();
                 cell = big;
             }
+            if (otsu) cell = binarize(cell);
             if (inkRatio(cell) < 0.004f) return "";
             TessBaseAPI api = engine(arabic);
             if (api == null) return "";
@@ -547,6 +557,7 @@ final class Ocr {
                 api.setVariable("tessedit_char_whitelist", whitelist == null ? "" : whitelist);
                 api.setImage(cell);
                 text = api.getUTF8Text();
+                try { LAST_CONF = api.meanConfidence(); } catch (Throwable t) { LAST_CONF = -1; }
                 api.clear();
                 api.setVariable("tessedit_char_whitelist", "");
             }
@@ -565,6 +576,39 @@ final class Ocr {
         } finally {
             if (cell != null) cell.recycle();
         }
+    }
+
+    /** Otsu's threshold: a second look at the same cell with clean ink. */
+    private static Bitmap binarize(Bitmap src) {
+        int w = src.getWidth(), h = src.getHeight();
+        int[] px = new int[w * h];
+        src.getPixels(px, 0, w, 0, 0, w, h);
+        int[] hist = new int[256];
+        for (int i = 0; i < px.length; i++) {
+            int p = px[i];
+            int g = (((p >> 16) & 0xFF) * 77 + ((p >> 8) & 0xFF) * 151 + (p & 0xFF) * 28) >> 8;
+            px[i] = g;
+            hist[g]++;
+        }
+        int total = px.length, sum = 0;
+        for (int i = 0; i < 256; i++) sum += i * hist[i];
+        int sumB = 0, wB = 0, best = 0, thr = 128;
+        for (int i = 0; i < 256; i++) {
+            wB += hist[i];
+            if (wB == 0) continue;
+            int wF = total - wB;
+            if (wF == 0) break;
+            sumB += i * hist[i];
+            double mB = sumB / (double) wB;
+            double mF = (sum - sumB) / (double) wF;
+            double between = (double) wB * wF * (mB - mF) * (mB - mF);
+            if (between > best) { best = (int) between; thr = i; }
+        }
+        for (int i = 0; i < px.length; i++) px[i] = px[i] <= thr ? 0xFF000000 : 0xFFFFFFFF;
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        out.setPixels(px, 0, w, 0, 0, w, h);
+        src.recycle();
+        return out;
     }
 
     private static float inkRatio(Bitmap bmp) {
@@ -1160,27 +1204,37 @@ final class Ocr {
     private static String readNumber(Bitmap page, int left, int top, int right, int bottom,
                                      String whitelist, int kind) {
         if (right - left < 6) return null;
+        // The same cell is read six times — three zooms, plain and binarized —
+        // and the reads vote. One bad pass cannot decide the field.
+        java.util.List<String> candidates = new ArrayList<>();
+        java.util.List<Integer> confs = new ArrayList<>();
         int[] scales = {4, 6, 8};
         for (int scale : scales) {
-            String text = cellText(page, left, top, right, bottom, false, whitelist, true, scale);
-            String d = tidyNumber(text);
-            if (d == null) continue;
-            if (kind == 2) {
-                // money: integer part, separator (dot or comma), two digits
-                String money = SheetParser.moneyFrom(text);
-                if (money != null) return money;
-                continue;
+            for (int prep = 0; prep < 2; prep++) {
+                String raw = cellText(page, left, top, right, bottom, false, whitelist,
+                        true, scale, prep == 1);
+                String cand = candidate(raw, kind);
+                if (cand == null) continue;
+                candidates.add(cand);
+                confs.add(LAST_CONF);
             }
-            boolean ok;
-            switch (kind) {
-                case 1: ok = SheetParser.validWaybill(d); break;
-                case 2: ok = SheetParser.validValue(d); break;
-                case 3: ok = SheetParser.validCount(d); break;
-                default: ok = SheetParser.validPhone(d); break;
-            }
-            if (ok) return d;
         }
-        return null;
+        return SheetParser.bestRead(candidates, confs);
+    }
+
+    /** One read turned into a value of the right shape, or null. */
+    private static String candidate(String raw, int kind) {
+        if (raw == null) return null;
+        if (kind == 2) return SheetParser.moneyFrom(raw);
+        String d = tidyNumber(raw);
+        if (d == null) return null;
+        boolean ok;
+        switch (kind) {
+            case 1: ok = SheetParser.validWaybill(d); break;
+            case 3: ok = SheetParser.validCount(d); break;
+            default: ok = SheetParser.validPhone(d); break;
+        }
+        return ok ? d : null;
     }
 
     /** Strips everything a digits-only read should not have produced. */

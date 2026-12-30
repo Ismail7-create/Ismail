@@ -200,6 +200,17 @@
     ok('a sure value is not marked', !$('ocr-waybill').classList.contains('unsure'));
     tap('ocr-close'); tap('order-close');
   });
+  step(function(){ out.push('== the order card and its header line ==');
+    document.querySelector('[data-go="home"]').click();
+    ok('one undelivered reads singular', $('h-pending').textContent === '1 لسه متسلّمش', $('h-pending').textContent);
+    var row = document.querySelector('#order-list [data-order]');
+    ok('card has a left side block', !!row.querySelector('.row-side'));
+    var side = row.querySelector('.row-side');
+    ok('badges sit in it', !!side.querySelector('.row-badges'));
+    ok('the amount sits under them', !!side.querySelector('.row-amount'));
+    ok('the waybill is not next to the badges', !row.querySelector('.row-top .badge'), String(row.querySelectorAll('.row-top .badge').length));
+    ok('no رقم الليدر in the form', !document.getElementById('f-leader'));
+  });
   step(function(){ out.push('== navigation =='); tap('prev-day'); tap('next-day'); tap('prev-month'); tap('next-month'); tap('check-update');
     ok('still alive after nav + update check', !!window.Mandoub);
   });

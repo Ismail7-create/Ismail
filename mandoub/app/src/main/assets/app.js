@@ -7,10 +7,16 @@
   var STORE = 'mandoub.v1';
   /* ترقيم الإصدارات: الرقم الأخير من 0 لـ9 وبس، وبعد 9 يزيد اللي قبله ويبدأ من 0
      مثال: 1.3.0 ← 1.3.9 ← 1.4.0. الـ BUILD (versionCode) بيزيد واحد كل بناء. */
-  var VERSION = '1.4.4';
-  var BUILD = 30;
+  var VERSION = '1.4.5';
+  var BUILD = 31;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.4.5', d: '30 ديسمبر 2026', items: [
+      'كل رقم بيتقرا ٦ مرات (٣ تكبيرات × عادي وأبيض وأسود) والقراءة اللي تتفق عليها الأغلبية هي اللي بتتحفظ',
+      'القراءة الناقصة اللي ناقصها رقم بتخسر قدام القراءة الكاملة',
+      'كرت الأوردر: كاش و«لم يسلم» فوق على الشمال والمبلغ تحتهم، و«1 لسه متسلّمش» بدل الجمع',
+      'شلت خانة «رقم الليدر» من الفورم'
+    ]},
     { v: '1.4.4', d: '30 ديسمبر 2026', items: [
       'مفيش خانة رقم بتفضل فاضية: لو القراءة مش متأكد منها بتتحط أحسن قراءة وبتتعلّم بلون تحتها عشان تراجعها، مش تفضل فاضية',
       '«اسم اللي سلّم»: تدوس الخانة يطلعلك اختيارين — المندوب والسواق — ولو عايز تكتب بنفسك براحتك'
@@ -450,7 +456,9 @@
     $('h-net').classList.toggle('red', st.net < 0);
 
     var pending = st.count - st.delivered;
-    $('h-pending').textContent = pending > 0 ? (pending + ' لسه مااتسلّموش') : (st.count ? 'كله اتسلّم' : '');
+    $('h-pending').textContent = pending > 0
+      ? (pending === 1 ? '1 لسه متسلّمش' : (pending + ' لسه متسلّموش'))
+      : (st.count ? 'كله اتسلّم' : '');
     var isToday = (dayKey === todayKey());
     $('home-date').classList.toggle('off', !isToday);
     $('home-date').setAttribute('aria-label', isToday ? 'التاريخ' : 'ارجع للنهاردة');
@@ -473,7 +481,7 @@
       var splitLine = o.pay === 'split'
         ? '<div class="row-note">كاش ' + fmt(o.cash) + ' · فوري ' + fmt(o.fawry) + '</div>'
         : '';
-      var stateBadge = o.delivered ? '' : '<span class="badge no">لم يُسلَّم</span>';
+      var stateBadge = o.delivered ? '' : '<span class="badge no">لم يسلم</span>';
       var wb = o.waybill ? '#' + esc(o.waybill) : 'بدون رقم';
       var cust = o.customer ? esc(o.customer) : 'عميل بدون اسم';
       if (o.phone) cust += ' <span class="row-phone">' + esc(o.phone) + '</span>';
@@ -483,10 +491,13 @@
         : '';
       return '<button class="row" data-order="' + o.id + '">' + thumb +
         '<div class="row-main">' +
-          '<div class="row-top"><span class="wb">' + wb + '</span>' + payBadge + stateBadge + '</div>' +
+          '<div class="row-top"><span class="wb">' + wb + '</span></div>' +
           '<div class="row-sub">' + cust + '</div>' + splitLine + note +
         '</div>' +
-        '<div class="row-amount"><b>' + fmt(o.amount) + ' <small style="font-size:11.5px;font-weight:600;color:#75858F">ج.م</small></b></div>' +
+        '<div class="row-side">' +
+          '<div class="row-badges">' + payBadge + stateBadge + '</div>' +
+          '<div class="row-amount"><b>' + fmt(o.amount) + ' <small style="font-size:11.5px;font-weight:600;color:#75858F">ج.م</small></b></div>' +
+        '</div>' +
       '</button>';
     }).join('');
   }
@@ -829,12 +840,11 @@
     $('f-qty').value = draft.qty || '';
     $('f-area').value = draft.area || '';
     $('f-address').value = draft.address || '';
-    $('f-leader').value = draft.leader || '';
     $('f-deliveredBy').value = draft.deliveredBy || '';
     var more = $('more-box');
     if (more) {
       more.open = !!(draft.qty || draft.area || draft.address
-        || draft.deliveredBy || draft.leader);
+        || draft.deliveredBy);
     }
     amt = draft.amount ? String(draft.amount) : '';
     paintAmount();
@@ -954,7 +964,7 @@
       area: $('f-area').value.trim(),
       address: $('f-address').value.trim(),
       deliveredBy: $('f-deliveredBy').value.trim(),
-      leader: $('f-leader').value.trim(),
+      leader: (draft && draft.leader) || '',
       bnotes: (draft && draft.bnotes) || '',
       customer: $('f-customer').value.trim(),
       phone: $('f-phone').value.trim(),

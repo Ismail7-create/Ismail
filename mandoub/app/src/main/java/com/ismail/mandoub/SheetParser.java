@@ -364,9 +364,9 @@ final class SheetParser {
         return s;
     }
 
-    /** True when a read looks like a real waybill: 12 to 14 digits. */
+    /** True when a read looks like a real waybill: 11 to 14 digits. */
     static boolean validWaybill(String v) {
-        return v != null && v.matches("\\d{12,14}");
+        return v != null && v.matches("\\d{11,14}");
     }
 
     /** True when a read looks like money: a decimal with two places. */
@@ -404,6 +404,64 @@ final class SheetParser {
     /** True when a read looks like an Egyptian mobile. */
     static boolean validPhone(String v) {
         return v != null && v.matches("01\\d{9}");
+    }
+
+    /**
+     * Picks one read out of many: the value the most passes agreed on, and a
+     * read whose digits are all inside a longer read is the same number with a
+     * digit dropped, so the longer one wins. Ties go to the longer value, then
+     * to the higher confidence.
+     */
+    static String bestRead(java.util.List<String> candidates, java.util.List<Integer> confs) {
+        if (candidates == null || candidates.isEmpty()) return null;
+        java.util.LinkedHashMap<String, Integer> votes = new java.util.LinkedHashMap<>();
+        java.util.LinkedHashMap<String, Integer> best = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < candidates.size(); i++) {
+            String c = candidates.get(i);
+            if (c == null || c.isEmpty()) continue;
+            int conf = confs != null && i < confs.size() && confs.get(i) != null ? confs.get(i) : -1;
+            votes.put(c, votes.containsKey(c) ? votes.get(c) + 1 : 1);
+            if (!best.containsKey(c) || conf > best.get(c)) best.put(c, conf);
+        }
+        if (votes.isEmpty()) return null;
+        java.util.List<String> keep = new java.util.ArrayList<>();
+        for (String a : votes.keySet()) {
+            boolean beaten = false;
+            for (String b : votes.keySet()) {
+                if (a.equals(b)) continue;
+                if (b.length() > a.length() && isInside(digitsOf(a), digitsOf(b))) {
+                    beaten = true;
+                    break;
+                }
+            }
+            if (!beaten) keep.add(a);
+        }
+        if (keep.isEmpty()) keep.addAll(votes.keySet());
+        String winner = null;
+        int winVotes = -1, winLen = -1, winConf = -1;
+        for (String c : keep) {
+            int v = votes.get(c);
+            int cf = best.containsKey(c) ? best.get(c) : -1;
+            int len = c.length();
+            if (v > winVotes
+                    || (v == winVotes && len > winLen)
+                    || (v == winVotes && len == winLen && cf > winConf)) {
+                winner = c;
+                winVotes = v;
+                winLen = len;
+                winConf = cf;
+            }
+        }
+        return winner;
+    }
+
+    /** True when every digit of «a» appears in «b», in order. */
+    private static boolean isInside(String a, String b) {
+        int i = 0;
+        for (int j = 0; j < b.length() && i < a.length(); j++) {
+            if (b.charAt(j) == a.charAt(i)) i++;
+        }
+        return i == a.length();
     }
 
     private static String addressOf(String t) {
