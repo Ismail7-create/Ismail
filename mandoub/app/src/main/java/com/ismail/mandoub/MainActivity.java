@@ -129,6 +129,7 @@ public class MainActivity extends Activity {
             w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         }
         buildWebView(savedInstanceState);
+        resumeUpdateIfAny();
     }
 
     /** Leftovers from a photo that was taken but never kept. */
@@ -174,7 +175,8 @@ public class MainActivity extends Activity {
                 .addPathHandler("/photos/", new PhotosHandler())
                 .build();
 
-        view.addJavascriptInterface(new PhotoBridge(), "MandoubNative");
+        bridge = new PhotoBridge();
+        view.addJavascriptInterface(bridge, "MandoubNative");
 
         view.setWebViewClient(new WebViewClient() {
             @Override
@@ -454,6 +456,9 @@ public class MainActivity extends Activity {
         /** Downloads the new APK and hands it to the phone's installer. */
         @JavascriptInterface
         public void startUpdate(final String url, final String version) {
+            getSharedPreferences("mandoub", MODE_PRIVATE).edit()
+                    .putString("pendingUpdate", (url == null ? "" : url) + "|"
+                            + (version == null ? "" : version)).apply();
             netThread.execute(new Runnable() {
                 @Override
                 public void run() {
@@ -467,6 +472,8 @@ public class MainActivity extends Activity {
                                 jsUpdate("onProgress", String.valueOf(pct));
                             }
                         });
+                        getSharedPreferences("mandoub", MODE_PRIVATE).edit()
+                                .remove("pendingUpdate").apply();
                         jsUpdate("onReady", "{}");
                         runOnUiThread(new Runnable() {
                             @Override
@@ -475,6 +482,8 @@ public class MainActivity extends Activity {
                             }
                         });
                     } catch (Throwable t) {
+                        getSharedPreferences("mandoub", MODE_PRIVATE).edit()
+                                .remove("pendingUpdate").apply();
                         jsUpdate("onFailed", JSONObject.quote("التنزيل وقف. اتأكد من النت وجرّب تاني."));
                     }
                 }
@@ -631,6 +640,7 @@ public class MainActivity extends Activity {
     }
 
     private CancellationSignal fingerprintSignal;
+    private PhotoBridge bridge;
 
     /** A file name the phone's storage accepts, from a name the page made. */
     private static String safeFileName(String name) {
@@ -667,6 +677,28 @@ public class MainActivity extends Activity {
                 }
             }
         });
+    }
+
+    /** A download that was running when the app was closed starts again. */
+    private void resumeUpdateIfAny() {
+        try {
+            final String pending = getSharedPreferences("mandoub", MODE_PRIVATE)
+                    .getString("pendingUpdate", "");
+            if (pending == null || pending.indexOf('|') < 0) return;
+            final String url = pending.substring(0, pending.indexOf('|'));
+            final String version = pending.substring(pending.indexOf('|') + 1);
+            if (url.isEmpty()) return;
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        bridge.startUpdate(url, version);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }, 2500);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void startPick(String kind, String token) {

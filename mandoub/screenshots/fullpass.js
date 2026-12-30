@@ -233,6 +233,34 @@
     ok('a proper number saves', window.Mandoub.state().orders.length === before + 1,
       String(window.Mandoub.state().orders.length));
   });
+  step(function(){ out.push('== the screen survives leaving the app ==');
+    document.querySelector('[data-go="home"]').click();
+    tap('tab-add');
+    setVal('f-customer', 'عميل نصف مدخل');
+    setVal('f-phone', '01007510899');
+    press('#keypad', ['8', '8']);
+    window.Mandoub.save();
+    var raw = localStorage.getItem('mandoub.session');
+    ok('a session was stored', !!raw, raw ? raw.length + ' chars' : 'null');
+    var s = null; try { s = JSON.parse(raw); } catch (e) {}
+    ok('it remembers the open sheet', !!(s && s.sheet && s.sheet.draft));
+    ok('and the half-typed customer', !!(s && s.sheet && s.sheet.draft && s.sheet.draft.customer === 'عميل نصف مدخل'),
+      s && s.sheet && s.sheet.draft ? s.sheet.draft.customer : '');
+    ok('and the amount on the pad', !!(s && s.sheet && String(s.sheet.amount) === '88'),
+      s && s.sheet ? String(s.sheet.amount) : '');
+    // the app was killed and rebuilt: the page starts empty, the session is
+    // the only thing left, and the boot path restores it.
+    $('order-sheet').hidden = true;
+    $('f-customer').value = ''; $('f-phone').value = ''; $('f-amount').textContent = '0';
+    localStorage.setItem('mandoub.session', raw);
+    window.Mandoub.restore();
+    ok('the same screen comes back', vis('order-sheet'));
+    ok('with the half-typed customer', $('f-customer').value === 'عميل نصف مدخل', $('f-customer').value);
+    ok('and the amount on the pad', $('f-amount').textContent.indexOf('88') >= 0, $('f-amount').textContent);
+    tap('order-close');
+    ok('the draft is not saved as an order', window.Mandoub.state().orders.length === 111,
+      String(window.Mandoub.state().orders.length));
+  });
   step(function(){ out.push('== navigation =='); tap('prev-day'); tap('next-day'); tap('prev-month'); tap('next-month'); tap('check-update');
     ok('still alive after nav + update check', !!window.Mandoub);
   });

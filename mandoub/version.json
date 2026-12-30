@@ -1,9 +1,12 @@
 {
-  "version": "1.4.6",
-  "build": 32,
-  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.4.6/Mandoub-1.4.6.apk",
-  "notes": "رقم الفون ١١ رقم بالظبط ويبدأ بـ٠١ — في القراءة وفي الكتابة.",
+  "version": "1.4.7",
+  "build": 33,
+  "apk": "https://github.com/Ismail7-create/Ismail/releases/download/mandoub-v1.4.7/Mandoub-1.4.7.apk",
+  "notes": "الأرقام بتتقرا من كلمات السطر نفسه، والبوليصة ١٢ رقم، والمنطقة مابتدخلش في الاسم، والتطبيق بيرجع زي ما سيبته.",
   "items": [
-    "تحقق من رقم الفون ١١ رقم"
+    "قراءة الأرقام من كلمات السطر",
+    "البوليصة ١٢ رقم",
+    "المنطقة مش في الاسم",
+    "الرجوع زي ما سبت التطبيق"
   ]
 }

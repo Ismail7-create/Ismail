@@ -77,7 +77,29 @@ final class SheetParser {
             }
             if (!out.containsKey(key)) out.put(key, value);
         }
+        String area = out.get(AREA);
+        String name = out.get(NAME);
+        if (area != null && name != null) {
+            String stripped = stripWord(name, area);
+            if (stripped != null) out.put(NAME, stripped);
+        }
         return out;
+    }
+
+    /** The name without the area word the reader glued onto its end. */
+    static String stripWord(String name, String area) {
+        if (name == null || area == null) return name;
+        String a = normalise(area.trim());
+        if (a.isEmpty()) return name;
+        String[] parts = name.split(" ");
+        StringBuilder keep = new StringBuilder();
+        for (String part : parts) {
+            if (normalise(part).equals(a)) continue;
+            if (keep.length() > 0) keep.append(' ');
+            keep.append(part);
+        }
+        String cleaned = keep.toString().trim();
+        return cleaned.isEmpty() ? name : cleaned;
     }
 
     /** Cleans one value for a known column. Returns null when nothing usable. */
@@ -221,7 +243,20 @@ final class SheetParser {
                 if (name.length() > 0) name.append(' ');
                 name.append(text.get(k));
             }
+            String area = out.get(AREA);
             String n = nameOf(name.toString());
+            if (n != null && area != null && !area.isEmpty()) {
+                // the area column's word sometimes trails the name
+                String[] parts = n.split(" ");
+                StringBuilder keep = new StringBuilder();
+                for (String part : parts) {
+                    if (normalise(part).equals(normalise(area))) continue;
+                    if (keep.length() > 0) keep.append(' ');
+                    keep.append(part);
+                }
+                String cleaned = keep.toString().trim();
+                if (!cleaned.isEmpty()) n = cleaned;
+            }
             if (n != null) out.put(NAME, n);
         }
 
@@ -267,24 +302,36 @@ final class SheetParser {
 
     /** Index of the first word after the printed titles, or -1. */
     private static int afterTitles(List<String> words) {
+        // The titles are one run at the top of the sheet. A customer's address
+        // can hold a word that looks like one («عنوان» inside «العنوان»), so
+        // stop at the first real gap instead of trusting any later match.
         int last = -1;
         int hits = 0;
-        int limit = Math.min(words.size(), 25);
+        int misses = 0;
+        int limit = Math.min(words.size(), 30);
         for (int i = 0; i < limit; i++) {
-            String w = normalise(words.get(i));
-            if (w.isEmpty()) continue;
-            for (String title : TITLES) {
-                String t = normalise(title);
-                // a title can come back from the reader slightly mangled, so
-                // accept a word that contains it or is one letter off
-                if (w.contains(t) || (w.length() >= 4 && t.contains(w) && w.length() >= 4)) {
-                    last = i;
-                    hits++;
-                    break;
-                }
+            if (isTitle(words.get(i))) {
+                last = i;
+                hits++;
+                misses = 0;
+            } else if (hits > 0) {
+                misses++;
+                if (misses > 3) break;
             }
         }
-        return hits >= 4 ? last + 1 : -1;
+        return hits >= 3 ? last + 1 : -1;
+    }
+
+    private static boolean isTitle(String word) {
+        String w = normalise(word);
+        if (w.isEmpty()) return false;
+        for (String title : TITLES) {
+            String t = normalise(title);
+            // the reader may mangle a title, so accept a word that contains it
+            // or a long word that sits inside it
+            if (w.contains(t) || (w.length() >= 4 && t.contains(w))) return true;
+        }
+        return false;
     }
 
     private static List<String> split(String text) {
@@ -364,8 +411,13 @@ final class SheetParser {
         return s;
     }
 
-    /** True when a read looks like a real waybill: 11 to 14 digits. */
+    /** The sheet prints twelve digits in بوليصة الشحن. */
     static boolean validWaybill(String v) {
+        return v != null && v.matches("\\d{12}");
+    }
+
+    /** A looser shape, only used when no twelve-digit read was seen. */
+    static boolean looseWaybill(String v) {
         return v != null && v.matches("\\d{11,14}");
     }
 

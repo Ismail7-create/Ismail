@@ -7,11 +7,17 @@
   var STORE = 'mandoub.v1';
   /* ترقيم الإصدارات: الرقم الأخير من 0 لـ9 وبس، وبعد 9 يزيد اللي قبله ويبدأ من 0
      مثال: 1.3.0 ← 1.3.9 ← 1.4.0. الـ BUILD (versionCode) بيزيد واحد كل بناء. */
-  var VERSION = '1.4.6';
-  var BUILD = 32;
+  var VERSION = '1.4.7';
+  var BUILD = 33;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
-    { v: '1.4.6', d: '30 ديسمبر 2026', items: [
+    { v: '1.4.7', d: '30 ديسمبر 2026', items: [
+      'الأرقام بتتقرا من كلمات السطر نفسه بمكانها، مش بتقطيع صورة — فالرقم مابيتقطعش في النص',
+      'البوليصة ١٢ رقم بالظبط',
+      'المنطقة مابتدخلش في الاسم',
+      'لما تخرج من التطبيق وترجع تلاقيه زي ما سيبته — نفس الشاشة ونفس الأوردر اللي كنت بتكتبه، والتحديث بيكمّل'
+    ]},
+    { v: "1.4.6", d: '30 ديسمبر 2026', items: [
       'رقم الفون ورقم الفون التاني: ١١ رقم بالظبط ويبدأ بـ٠١ — في القراءة وفي الكتابة، ومش بيحفظ رقم ناقص'
     ]},
     { v: '1.4.5', d: '30 ديسمبر 2026', items: [
@@ -782,6 +788,49 @@
   }
 
   /* ---------------- navigation ---------------- */
+  var SESSION_KEY = 'mandoub.session';
+
+  // what the open form holds right now, not what was there when it opened:
+  // the boxes are the truth until «حفظ» copies them into the order.
+  var DRAFT_BOXES = {
+    'f-waybill': 'waybill', 'f-customer': 'customer', 'f-phone': 'phone',
+    'f-phone2': 'phone2', 'f-qty': 'qty', 'f-area': 'area',
+    'f-address': 'address', 'f-deliveredBy': 'deliveredBy', 'f-note': 'note'
+  };
+
+  function liveDraft() {
+    if (!draft) return null;
+    var d = JSON.parse(JSON.stringify(draft));
+    Object.keys(DRAFT_BOXES).forEach(function (id) {
+      var el = $(id);
+      if (el) d[DRAFT_BOXES[id]] = el.value;
+    });
+    d.amount = amt === '' ? 0 : Number(amt);
+    return d;
+  }
+
+  function saveSession() {
+    try {
+      var sheet = null;
+      if (draft && !$('order-sheet').hidden) {
+        sheet = { draft: liveDraft(), amount: amt };
+      }
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ view: view, sheet: sheet, at: Date.now() }));
+    } catch (e) {}
+  }
+
+  function restoreSession() {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { s = null; }
+    if (!s) return;
+    if (s.view && s.view !== view) go(s.view);
+    if (s.sheet && s.sheet.draft) {
+      var d = s.sheet.draft;
+      openOrder(d.id || null, d);
+      if (s.sheet.amount) { amt = String(s.sheet.amount); paintAmount(); }
+    }
+  }
+
   function go(v) {
     view = v;
     ['home', 'month', 'expenses', 'settings'].forEach(function (k) {
@@ -825,13 +874,14 @@
     showDeliverPicks(false);
   }
 
-  function openOrder(id) {
+  function openOrder(id, preset) {
     var o = id ? S.orders.filter(function (x) { return x.id === id; })[0] : null;
-    draft = o ? JSON.parse(JSON.stringify(o)) : {
+    if (preset) o = null;
+    draft = preset ? JSON.parse(JSON.stringify(preset)) : (o ? JSON.parse(JSON.stringify(o)) : {
       id: null, date: dayKey, waybill: '', qty: '', area: '', address: '',
       deliveredBy: '', leader: '', bnotes: '', customer: '', phone: '', phone2: '', amount: 0,
       pay: 'cash', cash: 0, fawry: 0, delivered: true, note: '', photo: '', ts: Date.now()
-    };
+    });
     if (!draft.photo) draft.photo = '';
     $('order-title').textContent = o ? 'تعديل الأوردر' : 'أوردر جديد';
     $('order-delete').hidden = !o;
@@ -1605,6 +1655,15 @@
 
   /* ---------------- wiring ---------------- */
   function wire() {
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') saveSession();
+    });
+    window.addEventListener('pagehide', saveSession);
+    ['f-waybill', 'f-customer', 'f-phone', 'f-phone2', 'f-qty', 'f-area', 'f-address',
+      'f-deliveredBy', 'f-note'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener('input', function () { if (draft) saveSession(); });
+    });
     ['f-phone', 'f-phone2'].forEach(function (id) {
       var el = $(id);
       if (!el) return;
@@ -1860,6 +1919,7 @@
     step(function () { go('home'); });
     step(function () { setTimeout(hideSplash, 2400); });
     step(maybeWhatsNew);
+    step(restoreSession);
     step(maybeLock);
     step(function () { setTimeout(showIntro, 300); });
     step(function () { setTimeout(function () { autoBackup(false); }, 1500); });
@@ -1885,6 +1945,8 @@
     lockState: function () { return { on: !!LK.on, unlocked: unlocked }; },
     lockNow: function () { unlocked = false; showLock('unlock'); },
     csv: function () { return ordersCsv(); },
+    save: saveSession,
+    restore: restoreSession,
     reload: function () { load(); renderHome(); renderMonth(); renderExpenses(); renderSettings(); }
   };
 })();

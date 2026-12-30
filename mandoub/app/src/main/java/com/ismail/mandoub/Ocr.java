@@ -186,8 +186,10 @@ final class Ocr {
                 // the carton count read from its own column beats the flow's
                 // single-digit guess
                 if (layout.cells != null) {
-                    // the column's own read first; if it has nothing, keep what
-                    // the row text gave, and mark the field as a guess
+                    // the row's own words decide the three numbers first
+                    numbersFromWords(layout.band, f);
+                    // then the column reads fill anything still missing, and
+                    // whatever came from the row text is marked as a guess
                     f.waybill = settle(layout, Col.WAYBILL, SheetParser.WAYBILL, f.waybill, f, "waybill");
                     f.amount = settle(layout, Col.VALUE, SheetParser.VALUE, f.amount, f, "amount");
                     f.cartons = settle(layout, Col.COUNT, SheetParser.COUNT, f.cartons, f, "cartons");
@@ -725,6 +727,7 @@ final class Ocr {
         int headerRow = -1;
         int dataRow = -1;
         boolean fitted;
+        List<Word> band;   // the words of the customer row
         java.util.Map<String, String> cells;   // the last column read
         final java.util.Set<String> loose = new java.util.HashSet<>();  // read without passing its shape
 
@@ -948,6 +951,7 @@ final class Ocr {
                 band.addAll(next);
             }
             boolean multi = bottomInk - top > lineHeight * 1.6;
+            this.band = band;
 
             java.util.Map<String, String> cells = new java.util.LinkedHashMap<>();
             this.cells = cells;
@@ -961,6 +965,13 @@ final class Ocr {
                         || col == Col.COUNT || col == Col.PHONE;
                 String text;
                 if (numeric) {
+                    // the row was read once as words with positions: a number
+                    // taken from those words is never cut by a slice edge
+                    String fromWords = wordsIn(band, left, right, col);
+                    if (fromWords != null && passes(fromWords, col)) {
+                        text = fromWords;
+                        if (fromWords.length() > 0) { cells.put(col.title, fromWords); continue; }
+                    }
                     // each narrow number column is read on its own, enlarged,
                     // with a digits-only alphabet. A read that passes its
                     // shape is believed; one that does not is still used, so
@@ -1201,6 +1212,89 @@ final class Ocr {
      * field it belongs to is thrown away and tried again bigger, and a field
      * with no good read stays empty rather than wrong.
      */
+    /**
+     * The words of one column, taken from the row's single word-level read by
+     * their x position. Nothing is cut: the column edges only have to be
+     * roughly right, because a word is never split.
+     */
+    private static String wordsIn(List<Word> band, int left, int right, Col col) {
+        if (band == null) return null;
+        List<Word> in = new ArrayList<>();
+        for (Word w : band) {
+            double x = w.cx();
+            if (x >= left - 4 && x <= right + 4) in.add(w);
+        }
+        if (in.isEmpty()) return null;
+        java.util.Collections.sort(in, new java.util.Comparator<Word>() {
+            @Override
+            public int compare(Word a, Word b) {
+                return Float.compare(b.cx(), a.cx());   // the sheet reads right to left
+            }
+        });
+        StringBuilder sb = new StringBuilder();
+        for (Word w : in) {
+            String t = strip(w.text);
+            if (t.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(t);
+        }
+        return sb.toString().trim();
+    }
+
+    /** Whether a read is the right shape for this column. */
+    private static boolean passes(String value, Col col) {
+        String v = value == null ? "" : value.trim();
+        if (v.isEmpty()) return false;
+        switch (col) {
+            case WAYBILL: return SheetParser.validWaybill(v) || SheetParser.looseWaybill(v);
+            case VALUE: return SheetParser.validValue(v);
+            case COUNT: return SheetParser.validCount(v);
+            case PHONE: return SheetParser.validPhone(v);
+            default: return false;
+        }
+    }
+
+    /**
+     * The numbers of one customer row, taken from the row's own words by their
+     * order on the page: the rightmost twelve-digit token is بوليصة الشحن, the
+     * two-decimal token just to its left is قيمة المستند, the small integer
+     * left of that is عدد الكراتين. No slice edge can cut a digit.
+     */
+    private static boolean numbersFromWords(List<Word> band, Fields f) {
+        if (band == null || band.isEmpty()) return false;
+        List<Word> line = new ArrayList<>(band);
+        java.util.Collections.sort(line, new java.util.Comparator<Word>() {
+            @Override
+            public int compare(Word a, Word b) {
+                return Float.compare(b.cx(), a.cx());   // right to left
+            }
+        });
+        int waybillAt = -1;
+        for (int i = 0; i < line.size(); i++) {
+            String t = tidyNumber(strip(line.get(i).text));
+            if (t != null && t.matches("\\d{12}")) { waybillAt = i; break; }
+        }
+        if (waybillAt < 0) {
+            for (int i = 0; i < line.size(); i++) {
+                String t = tidyNumber(strip(line.get(i).text));
+                if (t != null && SheetParser.looseWaybill(t)) { waybillAt = i; break; }
+            }
+        }
+        if (waybillAt < 0) return false;
+        f.waybill = tidyNumber(strip(line.get(waybillAt).text));
+        if (!SheetParser.validWaybill(f.waybill)) f.unsure.add("waybill");
+
+        // the value: the nearest money-shaped token to the left
+        for (int i = waybillAt + 1; i < line.size(); i++) {
+            String money = SheetParser.moneyFrom(strip(line.get(i).text));
+            if (money != null) {
+                f.amount = money;
+                return true;
+            }
+        }
+        return true;
+    }
+
     private static String readNumber(Bitmap page, int left, int top, int right, int bottom,
                                      String whitelist, int kind) {
         if (right - left < 6) return null;
@@ -1234,8 +1328,16 @@ final class Ocr {
             case 3: ok = SheetParser.validCount(d); break;
             default: ok = SheetParser.validPhone(d); break;
         }
+        if (!ok && kind == 1 && SheetParser.looseWaybill(d)) {
+            // no twelve-digit read yet: a looser one is still better than empty
+            LOOSE_ONLY.set(Boolean.TRUE);
+            return d;
+        }
         return ok ? d : null;
     }
+
+    /** Set when the last candidate only matched the looser waybill shape. */
+    private static final ThreadLocal<Boolean> LOOSE_ONLY = new ThreadLocal<Boolean>();
 
     /** Strips everything a digits-only read should not have produced. */
     private static String tidyNumber(String text) {
