@@ -860,3 +860,16 @@ button:disabled{opacity:.45;pointer-events:none;box-shadow:none}
 .more[open] > summary::after{transform:rotate(180deg)}
 .more .field{margin-bottom:10px}
 .more .field-row{gap:10px}
+
+/* ملخص الورقة اللي اتقرت: رقم الشحنة والتاريخ وإجمالي اليوم */
+.sheet-sum{
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:10px 12px;
+  margin:4px 0 10px;
+  font-size:13px;
+  color:var(--ink-soft);
+  line-height:1.7;
+}
+.sheet-sum b{color:var(--ink)}

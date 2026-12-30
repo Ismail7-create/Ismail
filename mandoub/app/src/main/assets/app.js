@@ -7,10 +7,18 @@
   var STORE = 'mandoub.v1';
   /* ترقيم الإصدارات: الرقم الأخير من 0 لـ9 وبس، وبعد 9 يزيد اللي قبله ويبدأ من 0
      مثال: 1.3.0 ← 1.3.9 ← 1.4.0. الـ BUILD (versionCode) بيزيد واحد كل بناء. */
-  var VERSION = '1.3.2';
-  var BUILD = 18;
+  var VERSION = '1.3.3';
+  var BUILD = 19;
   /* كل نسخة بليستة اللي اتضاف فيها — الشاشة بتقرا منها */
   var CHANGELOG = [
+    { v: '1.3.3', d: '30 ديسمبر 2026', items: [
+      'القراءة بقت على شكل الورقة نفسها: التطبيق بيلاقي صف عناوين الأعمدة ويظبط عرض الورقة على مكان العناوين، ويقص كل عمود عند حدّه — فالعنوان الطويل مش بينزل في خانة المنطقة تاني',
+      'خانة التليفون بقت بتاخد الرقمين اللي مكتوبين في الخلية (مش رقم واحد)',
+      '«اسم اللي سلّم» بقى لكل أوردر لوحده: تقدر تكتبه أو تختار بضغطة من الأسماء اللي على الورقة (المندوب أو السواق اللي استلم الشحنة)',
+      'ملخص الورقة في شاشة القراءة: رقم الشحنة، التاريخ، إجمالي الصافي، وإجمالي البوالص',
+      'اسم المستلم اللي فوق الورقة = السواق اللي استلم الشحنة، مش العميل — مش بيتحط في خانة الاسم؛ العميل هو اللي في عمود «الإسم» جوه الجدول',
+      'خانة المنطقة بتتخطى كلمة «المنطقة» المطبوعة في كل سطر، مش بتاخدها كاسم منطقة'
+    ]},
     { v: '1.3.2', d: '30 ديسمبر 2026', items: [
       'مربع القص: المقابض الكبيرة اتشالت وبقيت زوايا رفيعة، والمربع بيصغر لأي حجم — مش واقف عند حد',
       'بصباعين تقدر تزوّم الصورة وتحركها، فتقدر توصل لسطر واحد بالظبط وتشوفه كبير',
@@ -828,9 +836,36 @@
     set('ocr-qty', f.cartons || f.qty);
     set('ocr-area', f.area);
     set('ocr-address', f.address);
-    set('ocr-deliveredBy', f.deliveredBy);
-    set('ocr-leader', f.leader);
+    set('ocr-deliveredBy', draft && draft.deliveredBy ? draft.deliveredBy : '');
     set('ocr-notes', f.notes);
+    // quick picks for «اسم اللي سلّم»: the names printed on the sheet
+    var who = $('ocr-who');
+    if (who) {
+      who.innerHTML = '';
+      var names = [];
+      if (f.rep) names.push({ label: 'المندوب', value: f.rep });
+      if (f.driver) names.push({ label: 'السواق', value: f.driver });
+      names.forEach(function (n) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip';
+        b.textContent = n.label + ': ' + n.value;
+        b.onclick = function () { $('ocr-deliveredBy').value = n.value; };
+        who.appendChild(b);
+      });
+    }
+    // the sheet's own summary line
+    var sum = $('ocr-sum');
+    if (sum) {
+      var bits = [];
+      if (f.shipment) bits.push('رقم الشحنة <b>' + esc(f.shipment) + '</b>');
+      if (f.date) bits.push('التاريخ <b>' + esc(f.date) + '</b>');
+      if (f.totalBills) bits.push('إجمالي البوالص <b>' + esc(f.totalBills) + '</b>');
+      if (f.totalParcels) bits.push('إجمالي الطرود <b>' + esc(f.totalParcels) + '</b>');
+      if (f.totalNet) bits.push('إجمالي الصافي <b>' + esc(f.totalNet) + ' ج.م</b>');
+      sum.hidden = bits.length === 0;
+      sum.innerHTML = bits.length ? bits.join(' · ') : '';
+    }
     $('ocr-raw').textContent = res.raw || '';
     $('ocr-raw').hidden = true;
     $('ocr-raw-toggle').textContent = 'شوف النص اللي اتقرأ';
@@ -866,13 +901,12 @@
     setIf('f-area', $('ocr-area').value.trim());
     setIf('f-address', $('ocr-address').value.trim());
     setIf('f-deliveredBy', $('ocr-deliveredBy').value.trim());
-    setIf('f-leader', $('ocr-leader').value.trim());
     setIf('f-bnotes', $('ocr-notes').value.trim());
     var am = $('ocr-amount').value.trim().replace(/,/g, '');
     if (am && Number(am) > 0) { amt = String(Number(am)); paintAmount(); }
     var more = $('more-box');
     if (more && ($('f-shipment').value || $('f-area').value || $('f-address').value
-      || $('f-deliveredBy').value || $('f-leader').value || $('f-bnotes').value)) {
+      || $('f-deliveredBy').value || $('f-bnotes').value)) {
       more.open = true;
     }
     closeSheet('ocr-sheet');

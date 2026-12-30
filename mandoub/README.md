@@ -4,17 +4,19 @@ Android app for a delivery rep (مندوب توصيل): records the day's orders
 collected, the commission and the day's expenses, and adds them up for the month.
 Arabic, RTL, big buttons, and it works with no network at all.
 
-- Package `com.ismail.mandoub`, versionName `1.3.2`, versionCode `18`, minSdk 21, targetSdk 34.
+- Package `com.ismail.mandoub`, versionName `1.3.3`, versionCode `19`, minSdk 21, targetSdk 34.
 - **Reading the sheet (OCR).** Tesseract 5 with two models inside the APK
   (`assets/tessdata/ara.traineddata` + `eng.traineddata`), copied into the
-  app's private folder on first use. The reader works on the printed table: it
-  finds the table's own printed rules in the picture (the lines between the
-  cells, not where the header words sit), names each column from its own label
-  («بوليصة الشحن، قيمة المستند، عدد، الاسم، المنطقة، العنوان، التليفون، ملاحظات
-  البوليصة، رقم الليدر»), takes the first customer line under the header, and
-  reads each cell on its own — numbers with the English model and a digits-only
-  whitelist, names and addresses with the Arabic one — so a number cannot land
-  in the wrong box and a long address cannot spill into the area column. It also reads the top band («رقم الشحنة، اسم المستلم، التاريخ،
+  app's private folder on first use. The sheet is the same printed form every
+  morning, so the reader fits the form's own geometry to the photo: it finds the
+  header row, matches each title to its column in the form's order («بوليصة
+  الشحن، قيمة المستند، عدد الكراتين، الإسم، المنطقة، العنوان، التليفون، ملاحظات
+  البوليصة» plus the three tiny columns), solves the table's width and right
+  edge from where the titles sit, cuts the first customer line at those edges,
+  and cleans each cell by its own type. That is what keeps a wide address out of
+  the area column and stops a number drifting into the cell beside it. The phone
+  cell keeps both numbers; the top band gives رقم الشحنة، التاريخ، المندوب and
+  the totals line gives إجمالي الصافي، إجمالي البوالص. It also reads the top band («رقم الشحنة، اسم المستلم، التاريخ،
   المندوب»). With no header row it falls back to reading the whole picture as
   text, the 1.3.0 way. A field is only filled when the reading is clear.
 - **Permissions:** `INTERNET` (only «تحقق من التحديثات»: it reads one
@@ -55,7 +57,7 @@ device, it falls back to `file:///android_asset/index.html` with the same files.
 2. **أوردر** — بوليصة الشحن, الاسم, قيمة المستند on a big keypad, cash or
    فوري, delivered or not, a note, and a photo. Under «تفاصيل البوليصة» (closed
    by default) the paper's other columns: رقم الشحنة, عدد الكراتين, المنطقة,
-   العنوان, اسم اللي سلّم, رقم الليدر, ملاحظات البوليصة. One save button. Tap an order to
+   العنوان, اسم اللي سلّم (per order), ملاحظات البوليصة. One save button. Tap an order to
    edit or delete it.
 3. **الشهر** — the month's totals plus one row per day with its own net.
 4. **المصاريف** — an expense with a date and a type; it comes off that day's net.
